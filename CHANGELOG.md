@@ -36,6 +36,9 @@
   Taskfile is redirected to `http` on the same host (#3091 by @vmaerten).
 - Fixed `--offline` failing when an `optional: true` remote include is not in
   the cache: the include is now skipped instead (#3076, #3081 by @Tidehyc).
+- Fixed a task not running after its sources changed when `--list --json` was
+  run in between, as editor integrations do when refreshing the task list
+  (#3109 by @r0c0y).
 
 ## v3.54.0 - 2026-10-01
 
