@@ -71,6 +71,13 @@
       "matchDepTypes": ["indirect"],
       "matchUpdateTypes": ["digest"],
       "enabled": false
+    },
+    {
+      "description": "A major bump of a Go module changes its import path, so it cannot apply to an indirect dep: `gomodTidy` just reverts it to whatever version the direct deps require. Indirect deps move when the direct dep that imports them does.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
