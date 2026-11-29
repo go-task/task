@@ -59,9 +59,11 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 
 	// Resolve the dir as compiledTask does, so the sources behind up_to_date
 	// are read from the Taskfile's directory, not the one Task was started from.
-	dir, err := execext.ExpandLiteral(templater.Replace(origTask.Dir, cache))
-	if err != nil {
-		return nil, err
+	// A dir that does not expand fails when its task runs; it must not fail
+	// the whole list, so it is kept unexpanded here.
+	dir := templater.Replace(origTask.Dir, cache)
+	if expanded, err := execext.ExpandLiteral(dir); err == nil {
+		dir = expanded
 	}
 	if e.Dir != "" {
 		dir = filepathext.SmartJoin(e.Dir, dir)
