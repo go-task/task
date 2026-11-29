@@ -9,3 +9,10 @@ tasks:
     generates:
       - ./generated.txt
     method: timestamp
+
+  fail:
+    cmds:
+      - exit 1
+    sources:
+      - ./source.txt
+    method: timestamp
