@@ -72,6 +72,7 @@ type (
 		Compiler           *Compiler
 		Output             output.Output
 		OutputStyle        ast.Output
+		outputFromCLI      bool
 		TaskSorter         sort.Sorter
 		UserWorkingDir     string
 		EnableVersionCheck bool
@@ -87,6 +88,8 @@ type (
 		mkdirMutexMap        map[string]*sync.Mutex
 		executionHashes      map[string]*executionState
 		executionHashesMutex sync.Mutex
+		outputCache          map[ast.Output]output.Output
+		outputCacheMutex     sync.Mutex
 		watchedDirs          *xsync.Map[string, bool]
 	}
 	TempDir struct {
@@ -115,6 +118,7 @@ func NewExecutor(opts ...ExecutorOption) *Executor {
 		mkdirMutexMap:        map[string]*sync.Mutex{},
 		executionHashes:      map[string]*executionState{},
 		executionHashesMutex: sync.Mutex{},
+		outputCache:          map[ast.Output]output.Output{},
 	}
 	e.Options(opts...)
 	return e
