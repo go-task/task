@@ -656,6 +656,23 @@ tasks:
       - go build ./...
 ```
 
+#### `output`
+
+- **Type**: `string` or `object`
+- **Default**: inherited from the calling task, otherwise the root-level
+  `output`
+- **Options**: `interleaved`, `group`, `prefixed`
+- **Description**: Sets the output style for this task and the tasks it runs,
+  unless they set their own. Overrides the root-level `output`. The `--output`
+  flag takes precedence.
+
+```yaml
+tasks:
+  build-all:
+    output: prefixed
+    deps: [build-api, build-web]
+```
+
 #### `status`
 
 - **Type**: `[]string`

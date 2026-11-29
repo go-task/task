@@ -3527,3 +3527,66 @@ func enableExperimentForTest(t *testing.T, e *experiments.Experiment, val int) {
 	}
 	t.Cleanup(func() { *e = prev })
 }
+
+func TestOutputPerTask(t *testing.T) {
+	t.Parallel()
+
+	const dir = "testdata/output_per_task"
+
+	t.Run("task output is inherited and can be overridden", func(t *testing.T) {
+		t.Parallel()
+
+		var buff bytes.Buffer
+		e := task.NewExecutor(
+			task.WithDir(dir),
+			task.WithStdout(&buff),
+			task.WithStderr(&buff),
+		)
+		require.NoError(t, e.Setup())
+		require.NoError(t, e.Run(t.Context(), &task.Call{Task: "default"}))
+
+		expected := strings.TrimSpace(`
+task: [default] echo "Hello, World! plain"
+Hello, World! plain
+task: [build-a] echo "Hello, World! build-a"
+[build-a] Hello, World! build-a
+task: [build-b] echo "Hello, World! build-b"
+Hello, World! build-b
+task: [build-c] echo "Hello, World! build-c"
+[build-c] Hello, World! build-c
+`)
+		assert.Equal(t, expected, strings.TrimSpace(buff.String()))
+	})
+
+	t.Run("cli output overrides task output", func(t *testing.T) {
+		t.Parallel()
+
+		var buff bytes.Buffer
+		e := task.NewExecutor(
+			task.WithDir(dir),
+			task.WithStdout(&buff),
+			task.WithStderr(&buff),
+			task.WithOutputStyle(ast.Output{Name: "interleaved"}),
+		)
+		require.NoError(t, e.Setup())
+		require.NoError(t, e.Run(t.Context(), &task.Call{Task: "default"}))
+
+		assert.Contains(t, buff.String(), "\nHello, World! build-a\n")
+		assert.NotContains(t, buff.String(), "[build-a] Hello, World! build-a")
+	})
+}
+
+func TestOutputPerTaskInvalid(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/output_per_task_invalid"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+	)
+
+	err := e.Setup()
+	require.ErrorContains(t, err, `output style "prefixd" not recognized in task "build"`)
+	assert.Empty(t, buff.String(), "no task should run when an output style is invalid")
+}

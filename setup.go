@@ -199,13 +199,50 @@ func (e *Executor) setupLogger() {
 }
 
 func (e *Executor) setupOutput() error {
+	e.outputFromCLI = e.OutputStyle.IsSet()
 	if !e.OutputStyle.IsSet() {
 		e.OutputStyle = e.Taskfile.Output
 	}
 
 	var err error
-	e.Output, err = output.BuildFor(&e.OutputStyle, e.Logger)
-	return err
+	e.Output, err = e.outputFor(e.OutputStyle)
+	if err != nil {
+		return err
+	}
+	// Validate task-level output styles now, so a typo fails before any task
+	// runs instead of halfway through the run.
+	for name, t := range e.Taskfile.Tasks.All(nil) {
+		if t.Output == nil || !t.Output.IsSet() {
+			continue
+		}
+		if _, err := e.outputFor(*t.Output); err != nil {
+			return fmt.Errorf("%w in task %q", err, name)
+		}
+	}
+	return nil
+}
+
+// outputFor returns the output wrapper for the given style. Wrappers are built
+// once and reused, because some of them (like Prefixed) keep state that must be
+// shared by every task using that style.
+func (e *Executor) outputFor(style ast.Output) (output.Output, error) {
+	e.outputCacheMutex.Lock()
+	defer e.outputCacheMutex.Unlock()
+
+	if e.outputCache == nil {
+		e.outputCache = map[ast.Output]output.Output{}
+	}
+
+	if o, ok := e.outputCache[style]; ok {
+		return o, nil
+	}
+
+	o, err := output.BuildFor(&style, e.Logger)
+	if err != nil {
+		return nil, err
+	}
+	e.outputCache[style] = o
+	return o, nil
 }
 
 func (e *Executor) setupCoreutils() error {
