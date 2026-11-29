@@ -16,6 +16,9 @@
 - Interactive selection prompts for `enum` variables now handle long lists: they
   show a scrollable window of choices, support case-insensitive search with `/`,
   and add Page Up/Page Down and Home/End navigation (#3071 by @vmaerten).
+- Added local Taskfile overrides: a git-ignored `Taskfile.override.yml` next to
+  the root Taskfile can replace or add tasks and change variables, environment
+  or settings, without editing the shared file (#1873, #3079 by @vmaerten).
 
 ### 🐛 Fixes
 
