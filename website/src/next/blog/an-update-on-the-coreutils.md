@@ -102,7 +102,7 @@ We're also still respecting the ENV mentioned on the previous blog post, but we
 aliased it from `TASK_CORE_UTILS` to `TASK_COREUTILS` because it reads better.
 You can either set any of the option above or a boolean like originally, in
 which case we'll map `TASK_COREUTILS=true/1` to `turtle` and
-`TASK_COREUTILS=false/0` to `auto`.
+`TASK_COREUTILS=false/0` to `system`.
 
 [blogpost]: /blog/windows-core-utils
 [mvdan]: https://github.com/mvdan

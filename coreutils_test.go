@@ -31,6 +31,11 @@ func TestCoreutils(t *testing.T) {
 			expectedOut: "charm.land/turtle",
 		},
 		{
+			name:        "env alias true",
+			aliasEnv:    "1",
+			expectedOut: "charm.land/turtle",
+		},
+		{
 			name:         "invalid option",
 			coreutils:    "bogus",
 			wantSetupErr: true,

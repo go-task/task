@@ -124,7 +124,7 @@ The options are `turtle` (always Turtle), `system` (prefer the ones in PATH,
 falling back to Turtle), `auto` (Turtle on Windows, the system utilities
 elsewhere, the default) and `off` (run everything through the host system).
 The legacy `TASK_CORE_UTILS` boolean remains supported as a fallback, with
-`true` mapping to `system` and `false` to `auto`.
+`true` mapping to `turtle` and `false` to `system`.
 
 See the [charm.land/turtle](https://charm.land/turtle) repository for the full
 list of available utilities.
