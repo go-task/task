@@ -6,11 +6,10 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
-	charm.land/turtle/shcoreutils v0.1.0
+	charm.land/turtle/shcoreutils v0.2.0
 	github.com/Ladicle/tabwriter v1.0.0
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/alecthomas/chroma/v3 v3.1.0
 	github.com/chainguard-dev/git-urls v1.0.2
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 	github.com/dominikbraun/graph v0.23.0
@@ -33,12 +32,12 @@ require (
 	golang.org/x/net v0.63.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/term v0.48.0
-	mvdan.cc/sh/v3 v3.14.1-0.20261125142311-f2395c263723
+	mvdan.cc/sh/v3 v3.14.1-0.20261130235233-0f3ee29db907
 )
 
 require (
 	cel.dev/expr v0.26.0 // indirect
-	charm.land/turtle/coreutils v0.1.0 // indirect
+	charm.land/turtle/coreutils v0.2.0 // indirect
 	charm.land/turtle/fsx v0.1.0 // indirect
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.5 // indirect
@@ -49,6 +48,7 @@ require (
 	cloud.google.com/go/storage v1.71.1 // indirect
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.63.0 // indirect
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping v0.63.0 // indirect
+	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.48.2 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.29 // indirect
