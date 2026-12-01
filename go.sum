@@ -10,8 +10,8 @@ charm.land/turtle/coreutils v0.2.0 h1:s4AZE1UItfY1b0vYG7z2YncRoRk22Lt73HdrKL7oeV
 charm.land/turtle/coreutils v0.2.0/go.mod h1:ZVaLgT+X7laeI7YH1yicVQyZqsNxlp6sUi0Hx6+bpv4=
 charm.land/turtle/fsx v0.1.0 h1:aLfJDb+DHetjp/mavgQpSAaMEorEIqxQFSXHyXmCdEk=
 charm.land/turtle/fsx v0.1.0/go.mod h1:Z+4npHHcle4TAFLmNSvZi7p17/aJp4fK6NHyIuYhfm4=
-charm.land/turtle/shcoreutils v0.2.0 h1:kPF1He338Ib5O7WQCLCN6N3c0P35CTyv+qrBZ83u/pg=
-charm.land/turtle/shcoreutils v0.2.0/go.mod h1:rcjqNVclW+rnDcnChdpnQ5hmd+pmPzpldxI3TrBp3LM=
+charm.land/turtle/shcoreutils v0.2.1 h1:rVctWXAEtiEe/0+CEpY6HBIWU1n1vNi+YXfBCyEdrX4=
+charm.land/turtle/shcoreutils v0.2.1/go.mod h1:rcjqNVclW+rnDcnChdpnQ5hmd+pmPzpldxI3TrBp3LM=
 cloud.google.com/go v0.123.0 h1:2NAUJwPR47q+E35uaJeYoNhuNEM9kM8SjgRgdeOJUSE=
 cloud.google.com/go v0.123.0/go.mod h1:xBoMV08QcqUGuPW65Qfm1o9Y4zKZBpGS+7bImXLTAZU=
 cloud.google.com/go/auth v0.24.5 h1:uJmCA/tQ66kowrFndTITFOvuInWrozxTUR0ZW7Ofo98=
@@ -46,7 +46,6 @@ github.com/alecthomas/assert/v2 v2.11.0 h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8v
 github.com/alecthomas/assert/v2 v2.11.0/go.mod h1:Bze95FyfUr7x34QZrjL+XP+0qgp/zg8yS+TtBj1WA3k=
 github.com/alecthomas/chroma/v2 v2.27.0 h1:FodwmyOBgJULFYmDqibcp9pvfDLWdtPRh9v/r5BXYZs=
 github.com/alecthomas/chroma/v2 v2.27.0/go.mod h1:NjJ3ciIgrqBNeIkWZ4e46nseoLDslxU1LmfCoL+wcY8=
-github.com/alecthomas/chroma/v3 v3.1.0/go.mod h1:RUPHiAmtahMabYOxQg5teyxZnUgx81jTEhSNIasNO0o=
 github.com/alecthomas/repr v0.5.4 h1:OVP7JEcuzU9CCDsT6STCr3rg17oQfWILtPWd2EG0uN4=
 github.com/alecthomas/repr v0.5.4/go.mod h1:Fr0507jx4eOXV7AlPV6AVZLYrLIuIeSOWtW57eE/O/4=
 github.com/atotto/clipboard v0.1.4 h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z4=
