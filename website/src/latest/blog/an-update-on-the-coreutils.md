@@ -11,6 +11,8 @@ editLink: false
 
 # An Update On The Core Utilities For Windows
 
+<AuthorCard :author="$frontmatter.author" />
+
 Past year, I published a [blog post][blogpost] here announcing support for the
 core utilities for Windows. That was indeed a meaningful milestone for the
 project, because without the core utilities the support for Windows was lacking.
