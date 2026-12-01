@@ -184,6 +184,23 @@ interactive: true
 temp-dir: .task
 ```
 
+### `coreutils`
+
+- **Type**: `string`
+- **Default**: `auto`
+- **Options**: `turtle`, `system`, `auto`, `off`
+- **Description**: How the core utilities run in Task's shell. `turtle` always
+  runs [charm.land/turtle](https://charm.land/turtle)'s implementations,
+  `system` prefers the ones in PATH and falls back to Turtle, `auto` picks
+  Turtle on Windows and the system utilities elsewhere, and `off` skips the
+  middleware entirely.
+- **Environment variable**:
+  [`TASK_COREUTILS`](./environment.md#task-coreutils)
+
+```yaml
+coreutils: turtle
+```
+
 ### `remote`
 
 - **Type**: `object`
@@ -369,9 +386,10 @@ the command line would be visible to any process listing it.
 
 ::: warning
 
-Headers are only sent to the host they are configured for. If that host answers
-with a redirect to another one, the request follows the redirect **without**
-them, and will likely fail — point the URL at the final host instead. Headers
+Headers are only sent to the host and scheme they are configured for. If that
+host answers with a redirect to another host, or to `http`, the request follows
+the redirect **without** them, and will likely fail — point the URL at the final
+location instead. Headers
 are also HTTP-only: a Taskfile fetched over `git` should authenticate with SSH
 or a git credential helper.
 
@@ -422,6 +440,7 @@ color: true
 disable-fuzzy: false
 concurrency: 2
 temp-dir: .task
+coreutils: auto
 remote:
   insecure: false
   offline: false

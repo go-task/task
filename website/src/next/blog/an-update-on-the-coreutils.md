@@ -3,7 +3,7 @@ title: 'An Update On The Core Utilities For Windows'
 sidebarTitle: An Update On The Core Utilities For Windows
 description: Task's built-in core utilities just got upgraded.
 author: andreynering
-date: 2026-11-27
+date: 2026-12-01
 tags: ['windows', 'core-utils']
 outline: deep
 editLink: false
