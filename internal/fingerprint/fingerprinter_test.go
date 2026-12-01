@@ -256,3 +256,44 @@ func TestFingerprinterInvalidMethod(t *testing.T) {
 	require.EqualError(t, err, wantErr)
 	require.EqualError(t, f.OnError(task), wantErr)
 }
+
+func TestTimestampCheckerOnError(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	tempDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "in.txt"), []byte("v1"), 0o644))
+
+	tsk := &ast.Task{
+		Task:    "build",
+		Dir:     dir,
+		Sources: []*ast.Glob{{Glob: "in.txt"}},
+	}
+
+	checker := NewTimestampChecker(tempDir, false)
+	upToDate, err := checker.IsUpToDate(tsk)
+	require.NoError(t, err)
+	require.False(t, upToDate)
+
+	tsFile := checker.timestampFilePath(tsk)
+	_, err = os.Stat(tsFile)
+	require.NoError(t, err)
+
+	// Dry checker must not remove the saved timestamp file.
+	dryChecker := NewTimestampChecker(tempDir, true)
+	require.NoError(t, dryChecker.OnError(tsk))
+	_, err = os.Stat(tsFile)
+	require.NoError(t, err)
+
+	// Task without sources is a no-op and removes nothing.
+	require.NoError(t, checker.OnError(&ast.Task{Task: "build", Dir: dir}))
+	_, err = os.Stat(tsFile)
+	require.NoError(t, err)
+
+	require.NoError(t, checker.OnError(tsk))
+	_, err = os.Stat(tsFile)
+	require.ErrorIs(t, err, os.ErrNotExist)
+
+	// Removing an already-absent timestamp file succeeds cleanly.
+	require.NoError(t, checker.OnError(tsk))
+}

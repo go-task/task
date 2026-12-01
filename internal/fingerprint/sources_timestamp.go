@@ -163,9 +163,17 @@ func anyFileNewerThan(files []string, givenTime time.Time) (bool, error) {
 	return false, nil
 }
 
-// OnError implements the Checker interface
-func (*TimestampChecker) OnError(t *ast.Task) error {
-	return nil
+// OnError removes the saved timestamp file so a failed task is not treated as
+// up-to-date on the next run.
+func (checker *TimestampChecker) OnError(t *ast.Task) error {
+	if checker.dry || len(t.Sources) == 0 {
+		return nil
+	}
+	err := os.Remove(checker.timestampFilePath(t))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
 }
 
 func (checker *TimestampChecker) timestampFilePath(t *ast.Task) string {

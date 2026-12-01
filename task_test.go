@@ -815,6 +815,55 @@ func writeFile(t *testing.T, dir, name, content string) {
 	require.NoError(t, os.WriteFile(filepathext.SmartJoin(dir, name), []byte(content), 0o644))
 }
 
+func TestFailedTaskRerunsWithMethod(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{"checksum", "timestamp"} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			taskfile := fmt.Sprintf(`version: '3'
+
+tasks:
+  build:
+    method: %s
+    sources: [in.txt]
+    cmds:
+      - echo running
+      - exit 1
+`, method)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o644))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "in.txt"), []byte("input"), 0o644))
+
+			var buff bytes.Buffer
+			newExec := func() *task.Executor {
+				return task.NewExecutor(
+					task.WithDir(dir),
+					task.WithStdout(&buff),
+					task.WithStderr(&buff),
+					task.WithTempDir(task.TempDir{
+						Remote:      filepath.Join(dir, ".task"),
+						Fingerprint: filepath.Join(dir, ".task"),
+					}),
+				)
+			}
+
+			e1 := newExec()
+			require.NoError(t, e1.Setup())
+			require.Error(t, e1.Run(t.Context(), &task.Call{Task: "build"}))
+			assert.Contains(t, buff.String(), "running")
+
+			buff.Reset()
+			e2 := newExec()
+			require.NoError(t, e2.Setup())
+			require.Error(t, e2.Run(t.Context(), &task.Call{Task: "build"}))
+			assert.NotContains(t, buff.String(), "is up to date")
+			assert.Contains(t, buff.String(), "running")
+		})
+	}
+}
+
 // gitignoreStep writes a set of files then runs the task once, capturing its
 // output as a golden fixture named run.
 type gitignoreStep struct {
