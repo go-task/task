@@ -57,6 +57,18 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 
 	gitignore := e.shouldTaskUseGitignore(origTask)
 
+	// Resolve the dir as compiledTask does, so the sources behind up_to_date
+	// are read from the Taskfile's directory, not the one Task was started from.
+	// A dir that does not expand fails when its task runs; it must not fail
+	// the whole list, so it is kept unexpanded here.
+	dir := templater.Replace(origTask.Dir, cache)
+	if expanded, err := execext.ExpandLiteral(dir); err == nil {
+		dir = expanded
+	}
+	if e.Dir != "" {
+		dir = filepathext.SmartJoin(e.Dir, dir)
+	}
+
 	return &ast.Task{
 		Task:                 origTask.Task,
 		Label:                templater.Replace(origTask.Label, cache),
@@ -66,7 +78,7 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		Aliases:              origTask.Aliases,
 		Sources:              origTask.Sources,
 		Generates:            origTask.Generates,
-		Dir:                  origTask.Dir,
+		Dir:                  dir,
 		Set:                  origTask.Set,
 		Shopt:                origTask.Shopt,
 		Vars:                 vars,

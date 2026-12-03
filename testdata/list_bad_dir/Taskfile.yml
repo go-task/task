@@ -1,0 +1,11 @@
+version: '3'
+
+tasks:
+  ok:
+    desc: a task without a dir
+    cmds: [echo ok]
+
+  odd:
+    desc: a dir the shell expansion cannot parse
+    dir: '${broken'
+    cmds: [echo odd]
