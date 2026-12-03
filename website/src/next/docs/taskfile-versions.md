@@ -73,6 +73,14 @@ versions are not able to give you this warning.
 
 :::
 
+## Included Taskfiles
+
+An [included Taskfile](./guide/includes.md) must use the same major version as
+the Taskfile that includes it, and must not be newer. An older version is fine,
+so you can bump your Taskfile's version without updating every Taskfile it
+includes. The root Taskfile's version is therefore the minimum version of Task
+required by the whole project.
+
 ## Versions 1 & 2
 
 Version 1 and 2 of Task are no longer officially supported and anyone still
