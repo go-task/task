@@ -605,6 +605,35 @@ func TestStatusTimestamp(t *testing.T) { // nolint:paralleltest // cannot run in
 	require.NoError(t, err, "generated.txt should be recreated after third run")
 }
 
+// TestStatusTimestampAfterFailure is a regression test for https://github.com/go-task/task/issues/3111.
+// When using method: timestamp, a task that failed must run again, not be skipped
+// as up to date on the next run.
+func TestStatusTimestampAfterFailure(t *testing.T) { // nolint:paralleltest // cannot run in parallel
+	const dir = "testdata/timestamp"
+
+	tempDir := task.TempDir{
+		Remote:      filepathext.SmartJoin(dir, ".task"),
+		Fingerprint: filepathext.SmartJoin(dir, ".task"),
+	}
+	_ = os.RemoveAll(filepathext.SmartJoin(dir, ".task"))
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir(dir),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithTempDir(tempDir),
+	)
+	require.NoError(t, e.Setup())
+
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "fail"}))
+	buff.Reset()
+
+	// The sources did not change, but the last run failed: the task runs again.
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "fail"}))
+	assert.NotContains(t, buff.String(), "is up to date")
+}
+
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: checksum, deleting a generated file should cause the task to re-run,
 // not be skipped because the checksum file still matches.
