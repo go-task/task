@@ -1,0 +1,27 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - echo "Hello, World! plain"
+      - task: build-all
+
+  build-all:
+    output: prefixed
+    deps:
+      - build-a
+    cmds:
+      - task: build-b
+      - task: build-c
+
+  build-a:
+    cmds:
+      - echo "Hello, World! build-a"
+
+  build-b:
+    output: interleaved
+    cmds:
+      - echo "Hello, World! build-b"
+  build-c:
+    cmds:
+      - echo "Hello, World! build-c"

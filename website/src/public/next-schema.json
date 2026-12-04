@@ -166,6 +166,13 @@
           "type": "boolean",
           "default": false
         },
+        "output": {
+          "description": "Sets the output style for this task and the tasks it runs, unless they set their own. Overrides the root-level `output`. The `--output` flag takes precedence.",
+          "anyOf": [
+            { "$ref": "#/definitions/outputString" },
+            { "$ref": "#/definitions/outputObject" }
+          ]
+        },
         "internal": {
           "description": "Stops a task from being callable on the command line. It will also be omitted from the output when used with `--list`.",
           "type": "boolean",
