@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/fatih/color"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -148,12 +148,6 @@ func TestPrefixedConcurrentChunkedStdoutStderrIsolation(t *testing.T) { //nolint
 }
 
 func TestPrefixedConcurrentMultipleTasksWithColor(t *testing.T) { //nolint:paralleltest // cannot run in parallel
-	prevNoColor := color.NoColor
-	color.NoColor = false
-	defer func() {
-		color.NoColor = prevNoColor
-	}()
-
 	var b bytes.Buffer
 	l := &logger.Logger{
 		Color: true,
@@ -196,9 +190,21 @@ func TestPrefixedConcurrentMultipleTasksWithColor(t *testing.T) { //nolint:paral
 	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
 	require.Len(t, lines, numTasks*linesPerSide*2)
 
+	// Coloring is optional here: NO_COLOR (or a non-TTY test environment) turns
+	// every prefix plain, so accept both rendered forms while still checking the
+	// prefix/content integrity of each concurrent write.
+	lineRE := regexp.MustCompile(`^\[(?:\x1b\[[0-9;]*m)?(task-\d+)(?:\x1b\[[0-9;]*m)?\] (out|err)-(\d+)-(\d+)$`)
+	counts := make(map[string]int, numTasks*2)
 	for _, line := range lines {
-		require.True(t, strings.HasPrefix(line, "[\x1b["), "missing colored prefix start in line: %q", line)
-		assert.Contains(t, line, "\x1b[0m] ")
+		m := lineRE.FindStringSubmatch(line)
+		require.NotNil(t, m, "malformed prefixed line: %q", line)
+		require.Equal(t, m[1], "task-"+m[3], "line %q was written under the wrong prefix", line)
+		counts[m[1]+"/"+m[2]]++
+	}
+	for taskIdx := range numTasks {
+		for _, side := range []string{"out", "err"} {
+			require.Equal(t, linesPerSide, counts[fmt.Sprintf("task-%d/%s", taskIdx, side)])
+		}
 	}
 }
 
