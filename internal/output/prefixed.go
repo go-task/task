@@ -2,20 +2,25 @@ package output
 
 import (
 	"bytes"
-	"fmt"
 	"io"
-	"strings"
 	"sync"
 
 	"github.com/go-task/task/v3/internal/logger"
 	"github.com/go-task/task/v3/internal/templater"
 )
 
+type writeJob struct {
+	writer io.Writer
+	data   []byte
+}
+
 type Prefixed struct {
 	logger  *logger.Logger
 	seen    map[string]uint
 	counter *uint
 	mutex   sync.Mutex
+	pending []writeJob
+	writing bool
 }
 
 func NewPrefixed(logger *logger.Logger) *Prefixed {
@@ -29,8 +34,15 @@ func NewPrefixed(logger *logger.Logger) *Prefixed {
 }
 
 func (p *Prefixed) WrapWriter(stdOut, _ io.Writer, prefix string, _ *templater.Cache) (io.Writer, io.Writer, CloseFunc) {
-	pw := &prefixWriter{writer: stdOut, prefix: prefix, prefixed: p}
-	return pw, pw, func(error) error { return pw.close() }
+	out := &prefixWriter{writer: stdOut, prefix: prefix, prefixed: p}
+	err := &prefixWriter{writer: stdOut, prefix: prefix, prefixed: p}
+	return out, err, func(error) error {
+		if closeErr := out.close(); closeErr != nil {
+			_ = err.close()
+			return closeErr
+		}
+		return err.close()
+	}
 }
 
 type prefixWriter struct {
@@ -38,40 +50,46 @@ type prefixWriter struct {
 	prefixed *Prefixed
 	prefix   string
 	buff     bytes.Buffer
+	mutex    sync.Mutex
 }
 
 func (pw *prefixWriter) Write(p []byte) (int, error) {
-	n, err := pw.buff.Write(p)
-	if err != nil {
-		return n, err
+	if len(p) == 0 {
+		return 0, nil
 	}
 
-	return n, pw.writeOutputLines(false)
+	lines := pw.consumeLines(p, false)
+	return len(p), pw.writeLines(lines)
 }
 
 func (pw *prefixWriter) close() error {
-	return pw.writeOutputLines(true)
+	lines := pw.consumeLines(nil, true)
+	return pw.writeLines(lines)
 }
 
-func (pw *prefixWriter) writeOutputLines(force bool) error {
-	for {
-		switch line, err := pw.buff.ReadString('\n'); err {
-		case nil:
-			if err = pw.writeLine(line); err != nil {
-				return err
-			}
-		case io.EOF:
-			// if this line was not a complete line, re-add to the buffer
-			if !force && !strings.HasSuffix(line, "\n") {
-				_, err = pw.buff.WriteString(line)
-				return err
-			}
+func (pw *prefixWriter) consumeLines(p []byte, force bool) []string {
+	pw.mutex.Lock()
+	defer pw.mutex.Unlock()
 
-			return pw.writeLine(line)
-		default:
-			return err
-		}
+	if len(p) > 0 {
+		_, _ = pw.buff.Write(p)
 	}
+
+	var lines []string
+	for {
+		idx := bytes.IndexByte(pw.buff.Bytes(), '\n')
+		if idx < 0 {
+			break
+		}
+		lines = append(lines, string(pw.buff.Next(idx+1)))
+	}
+
+	if force && pw.buff.Len() > 0 {
+		lines = append(lines, pw.buff.String()+"\n")
+		pw.buff.Reset()
+	}
+
+	return lines
 }
 
 var PrefixColorSequence = []logger.Color{
@@ -79,37 +97,81 @@ var PrefixColorSequence = []logger.Color{
 	logger.BrightYellow, logger.BrightBlue, logger.BrightMagenta, logger.BrightCyan, logger.BrightGreen, logger.BrightRed,
 }
 
-func (pw *prefixWriter) writeLine(line string) error {
-	if line == "" {
-		return nil
-	}
-	if !strings.HasSuffix(line, "\n") {
-		line += "\n"
-	}
-
-	defer pw.prefixed.mutex.Unlock()
-	pw.prefixed.mutex.Lock()
-
-	idx, ok := pw.prefixed.seen[pw.prefix]
-
-	if !ok {
-		idx = *pw.prefixed.counter
-		pw.prefixed.seen[pw.prefix] = idx
-
-		*pw.prefixed.counter++
-	}
-
-	if _, err := fmt.Fprint(pw.writer, "["); err != nil {
+func (pw *prefixWriter) writeLines(lines []string) error {
+	if len(lines) == 0 {
 		return nil
 	}
 
+	idx := pw.prefixed.colorIndex(pw.prefix)
 	color := PrefixColorSequence[idx%uint(len(PrefixColorSequence))]
-	pw.prefixed.logger.FOutf(pw.writer, color, pw.prefix)
 
-	if _, err := fmt.Fprint(pw.writer, "] "); err != nil {
+	var formatted bytes.Buffer
+	for _, line := range lines {
+		formatted.WriteByte('[')
+		if pw.prefixed.logger != nil {
+			pw.prefixed.logger.FOutf(&formatted, color, pw.prefix)
+		} else {
+			formatted.WriteString(pw.prefix)
+		}
+		formatted.WriteString("] ")
+		formatted.WriteString(line)
+	}
+
+	return pw.prefixed.write(pw.writer, formatted.Bytes())
+}
+
+func (p *Prefixed) colorIndex(prefix string) uint {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+
+	idx, ok := p.seen[prefix]
+	if !ok {
+		idx = *p.counter
+		p.seen[prefix] = idx
+		*p.counter++
+	}
+	return idx
+}
+
+func (p *Prefixed) write(w io.Writer, data []byte) error {
+	if len(data) == 0 {
 		return nil
 	}
 
-	_, err := fmt.Fprint(pw.writer, line)
-	return err
+	p.mutex.Lock()
+	p.pending = append(p.pending, writeJob{writer: w, data: data})
+	if p.writing {
+		p.mutex.Unlock()
+		return nil
+	}
+	p.writing = true
+
+	finished := false
+	defer func() {
+		if !finished {
+			p.mutex.Lock()
+			p.writing = false
+			p.mutex.Unlock()
+		}
+	}()
+
+	var firstErr error
+	for len(p.pending) > 0 {
+		batch := p.pending
+		p.pending = nil
+		p.mutex.Unlock()
+
+		for _, job := range batch {
+			if _, err := job.writer.Write(job.data); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+
+		p.mutex.Lock()
+	}
+
+	p.writing = false
+	finished = true
+	p.mutex.Unlock()
+	return firstErr
 }
