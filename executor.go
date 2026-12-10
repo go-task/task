@@ -143,6 +143,7 @@ func (e *Executor) newFingerprinter(dry bool) *fingerprint.Fingerprinter {
 		dry,
 		e.Logger,
 		fingerprint.WithCoreutils(e.coreutils),
+		fingerprint.WithShellOptions(e.Taskfile.Set, e.Taskfile.Shopt),
 	)
 }
 
