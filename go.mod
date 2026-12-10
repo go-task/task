@@ -6,7 +6,7 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
-	charm.land/turtle/shcoreutils v0.2.2
+	charm.land/turtle/shcoreutils v0.2.3
 	github.com/Ladicle/tabwriter v1.0.0
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/alecthomas/chroma/v2 v2.27.0
@@ -37,7 +37,7 @@ require (
 
 require (
 	cel.dev/expr v0.26.0 // indirect
-	charm.land/turtle/coreutils v0.2.1 // indirect
+	charm.land/turtle/coreutils v0.3.1 // indirect
 	charm.land/turtle/fsx v0.1.0 // indirect
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.5 // indirect
