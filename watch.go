@@ -285,8 +285,16 @@ func ShouldIgnore(path string) bool {
 
 func (e *Executor) collectSources(calls []*Call) ([]string, error) {
 	var sources []string
+	// Per scan only. A later scan must see files created in between.
+	seen := make(map[string]struct{})
 
 	err := e.traverse(calls, func(task *ast.Task) error {
+		key := sourceGlobKey(task)
+		if _, ok := seen[key]; ok {
+			return nil
+		}
+		seen[key] = struct{}{}
+
 		files, err := fingerprint.Globs(task.Dir, task.Sources, task.ShouldUseGitignore())
 		if err != nil {
 			return err
@@ -296,6 +304,29 @@ func (e *Executor) collectSources(calls []*Call) ([]string, error) {
 	})
 
 	return slicesext.UniqueJoin(sources), err
+}
+
+// sourceGlobKey identifies one Globs invocation: dir, gitignore flag, and each
+// glob in order with its negate flag. NUL separates fields so values cannot collide.
+func sourceGlobKey(task *ast.Task) string {
+	var b strings.Builder
+	b.WriteString(task.Dir)
+	b.WriteByte(0)
+	if task.ShouldUseGitignore() {
+		b.WriteByte('1')
+	} else {
+		b.WriteByte('0')
+	}
+	for _, g := range task.Sources {
+		b.WriteByte(0)
+		if g.Negate {
+			b.WriteByte('!')
+		} else {
+			b.WriteByte('+')
+		}
+		b.WriteString(g.Glob)
+	}
+	return b.String()
 }
 
 type traverseFunc func(*ast.Task) error
