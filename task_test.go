@@ -626,12 +626,22 @@ func TestStatusTimestampAfterFailure(t *testing.T) { // nolint:paralleltest // c
 	)
 	require.NoError(t, e.Setup())
 
-	require.Error(t, e.Run(t.Context(), &task.Call{Task: "fail"}))
-	buff.Reset()
+	// "fail-after-generate" writes its generated file before it fails, so the
+	// generated file is newer than the sources.
+	partialFile := filepathext.SmartJoin(dir, "partial.txt")
+	_ = os.Remove(partialFile)
+	t.Cleanup(func() { _ = os.Remove(partialFile) })
 
-	// The sources did not change, but the last run failed: the task runs again.
-	require.Error(t, e.Run(t.Context(), &task.Call{Task: "fail"}))
-	assert.NotContains(t, buff.String(), "is up to date")
+	for _, name := range []string{"fail", "fail-after-generate"} { // nolint:paralleltest // cannot run in parallel
+		t.Run(name, func(t *testing.T) {
+			require.Error(t, e.Run(t.Context(), &task.Call{Task: name}))
+			buff.Reset()
+
+			// The sources did not change, but the last run failed: the task runs again.
+			require.Error(t, e.Run(t.Context(), &task.Call{Task: name}))
+			assert.NotContains(t, buff.String(), "is up to date")
+		})
+	}
 }
 
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.

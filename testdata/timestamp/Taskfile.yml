@@ -16,3 +16,13 @@ tasks:
     sources:
       - ./source.txt
     method: timestamp
+
+  fail-after-generate:
+    cmds:
+      - cp ./source.txt ./partial.txt
+      - exit 1
+    sources:
+      - ./source.txt
+    generates:
+      - ./partial.txt
+    method: timestamp
