@@ -11,6 +11,7 @@ type Defer struct {
 	Task    string
 	Vars    *Vars
 	Silent  bool
+	If      string
 	Timeout string
 }
 
@@ -31,6 +32,7 @@ func (d *Defer) UnmarshalYAML(node *yaml.Node) error {
 			Task    string
 			Vars    *Vars
 			Silent  bool
+			If      string
 			Timeout string
 		}
 		if err := node.Decode(&deferStruct); err != nil {
@@ -40,6 +42,7 @@ func (d *Defer) UnmarshalYAML(node *yaml.Node) error {
 		d.Task = deferStruct.Task
 		d.Vars = deferStruct.Vars
 		d.Silent = deferStruct.Silent
+		d.If = deferStruct.If
 		d.Timeout = deferStruct.Timeout
 		return nil
 	}
