@@ -147,7 +147,7 @@ jobs:
       - name: 🔍 Lint
         uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: v2.15.0
+          version: v2.16.0
 
   lint-jsonschema:
     name: 📋 Lint JSON Schema
@@ -180,7 +180,7 @@ jobs:
           go-version: 1.27.x
 
       - name: ⬇️ Setup Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '26'
 
