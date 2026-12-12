@@ -8,6 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/go-task/task/v3/errors"
+	"github.com/go-task/task/v3/internal/slicesext"
 )
 
 // NamespaceSeparator contains the character that separates namespaces
@@ -74,6 +75,19 @@ func (t1 *Taskfile) Merge(t2 *Taskfile, include *Include) error {
 				v := *t2.UseGitignore
 				t.UseGitignore = &v
 			}
+		}
+	}
+	if t2.Method != "" {
+		for _, t := range t2.Tasks.All(nil) {
+			if t.Method == "" {
+				t.Method = t2.Method
+			}
+		}
+	}
+	if len(t2.Set) > 0 || len(t2.Shopt) > 0 {
+		for _, t := range t2.Tasks.All(nil) {
+			t.Set = slicesext.UniqueJoin(t2.Set, t.Set)
+			t.Shopt = slicesext.UniqueJoin(t2.Shopt, t.Shopt)
 		}
 	}
 	t1.Vars.Merge(t2.Vars, include)
