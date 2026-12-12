@@ -39,8 +39,14 @@ type Taskfile struct {
 
 // Merge merges the second Taskfile into the first
 func (t1 *Taskfile) Merge(t2 *Taskfile, include *Include) error {
-	if !t1.Version.Equal(t2.Version) {
-		return fmt.Errorf(`task: Taskfiles versions should match. First is "%s" but second is "%s"`, t1.Version, t2.Version)
+	// An older version is fine, so bumping the including Taskfile doesn't break
+	// existing includes.
+	if t2.Version.Major() != t1.Version.Major() || t2.Version.GreaterThan(t1.Version) {
+		return &errors.TaskfileVersionCheckError{
+			URI:           t2.Location,
+			SchemaVersion: t2.Version,
+			Message:       fmt.Sprintf("must be a v%d version no newer than the including Taskfile (%s)", t1.Version.Major(), t1.Version),
+		}
 	}
 	if len(t2.Dotenv) > 0 {
 		return ErrIncludedTaskfilesCantHaveDotenvs
