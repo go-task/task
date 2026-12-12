@@ -1255,6 +1255,32 @@ func TestIncludes(t *testing.T) {
 	})
 }
 
+// TestIncludesSetShoptMethod checks that set, shopt and method on an
+// included Taskfile apply to its own tasks.
+func TestIncludesSetShoptMethod(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/includes_set_shopt_method"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithSilent(true),
+	)
+	require.NoError(t, e.Setup())
+
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "included:pipe"}))
+
+	buff.Reset()
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "included:glob"}))
+	assert.Equal(t, "glob:\n", buff.String())
+
+	buff.Reset()
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "included:build"}))
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "included:build"}))
+	assert.Equal(t, "built\nbuilt\n", buff.String())
+}
+
 func TestIncludesMultiLevel(t *testing.T) {
 	t.Parallel()
 
