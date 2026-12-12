@@ -556,6 +556,60 @@ func TestStatusChecksum(t *testing.T) { // nolint:paralleltest // cannot run in 
 	}
 }
 
+// Regression for #2874: the working directory may contain literal apostrophes
+// while the source pattern still uses shell quoting.
+func TestStatusChecksumWithApostrophes(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name            string
+		dir             string
+		absolutePattern string
+	}{
+		{"relative", "test'd", ""},
+		{"relative literal pair", "a'b'c", ""},
+		{"absolute quoted pair", "a'b'c", `"a'b'c"/*.in`},
+		{"absolute shell quote pair", "abc", "a'b'c/*.in"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			dir := filepath.Join(root, tt.dir)
+			require.NoError(t, os.Mkdir(dir, 0o755))
+			pattern := "*.in"
+			if tt.absolutePattern != "" {
+				pattern = filepath.ToSlash(filepath.Join(root, tt.absolutePattern))
+			}
+			taskfile := fmt.Sprintf(`version: '3'
+tasks:
+  build:
+    sources: [%q]
+    generates: [test.out]
+    cmds:
+      - read -r value < test.in && echo "$value" >> test.out
+`, pattern)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o644))
+			source := filepath.Join(dir, "test.in")
+			require.NoError(t, os.WriteFile(source, []byte("first\n"), 0o644))
+
+			e := task.NewExecutor(task.WithDir(dir))
+			require.NoError(t, e.Setup())
+			run := func(want string) {
+				t.Helper()
+				require.NoError(t, e.Run(t.Context(), &task.Call{Task: "build"}))
+				out, err := os.ReadFile(filepath.Join(dir, "test.out"))
+				require.NoError(t, err)
+				require.Equal(t, want, string(out))
+			}
+			run("first\n")
+			run("first\n")
+			require.NoError(t, os.WriteFile(source, []byte("changed\n"), 0o644))
+			run("first\nchanged\n")
+		})
+	}
+}
+
 // TestStatusTimestamp is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: timestamp, deleting a generated file should cause the task to re-run,
 // not be skipped because the timestamp file is still present.
