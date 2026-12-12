@@ -185,6 +185,8 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 			return err
 		}
 	}
+	style := e.resolveOutputStyle(t, call)
+	t.Output = &style
 
 	if err := e.areTaskRequiredVarsSet(t); err != nil {
 		return err
@@ -229,7 +231,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 			if upToDate && preCondMet {
 				if e.Verbose || (!call.Silent && !t.IsSilent() && !e.Taskfile.Silent && !e.Silent) {
 					name := t.Name()
-					if e.OutputStyle.Name == "prefixed" {
+					if t.Output.Name == "prefixed" {
 						name = t.Prefix
 					}
 					e.Logger.Errf(logger.Magenta, "task: Task %q is up to date\n", name)
@@ -329,7 +331,7 @@ func (e *Executor) runDeps(ctx context.Context, t *ast.Task) error {
 				defer cancel()
 			}
 
-			err := e.RunTask(depCtx, &Call{Task: d.Task, Vars: d.Vars, Silent: d.Silent, Indirect: true})
+			err := e.RunTask(depCtx, &Call{Task: d.Task, Vars: d.Vars, Silent: d.Silent, Indirect: true, Output: t.Output})
 			if err != nil && timedOut(depCtx, timeout) {
 				return timeout
 			}
@@ -397,7 +399,7 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		reacquire := e.releaseConcurrencyLimit()
 		defer reacquire()
 
-		err := e.RunTask(ctx, &Call{Task: cmd.Task, Vars: cmd.Vars, Silent: cmd.Silent, Indirect: true})
+		err := e.RunTask(ctx, &Call{Task: cmd.Task, Vars: cmd.Vars, Silent: cmd.Silent, Indirect: true, Output: t.Output})
 		if err != nil && timedOut(ctx, timeout) {
 			err = timeout
 		}
@@ -420,7 +422,10 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 			return nil
 		}
 
-		outputWrapper := e.Output
+		outputWrapper, err := e.outputFor(*t.Output)
+		if err != nil {
+			return fmt.Errorf("task: failed to get output wrapper: %w", err)
+		}
 		if t.Interactive {
 			outputWrapper = output.Interleaved{}
 		}
@@ -472,6 +477,22 @@ func isCommandFailure(err error) bool {
 // an inherited deadline, which a derived context reports as its own.
 func timedOut(ctx context.Context, timeout *errors.TaskTimeoutError) bool {
 	return timeout != nil && errors.Is(context.Cause(ctx), timeout)
+}
+
+// resolveOutputStyle returns the output style a task should use.From highest
+// to lowest precedence: the cli flag, the task's own output,the style
+// inherited from the calling task,and the taskflie's output.
+func (e *Executor) resolveOutputStyle(t *ast.Task, call *Call) ast.Output {
+	if e.outputFromCLI {
+		return e.OutputStyle
+	}
+	if t.Output != nil && t.Output.IsSet() {
+		return *t.Output
+	}
+	if call.Output != nil {
+		return *call.Output
+	}
+	return e.Taskfile.Output
 }
 
 // executionState is the outcome of a task execution, shared with the callers
