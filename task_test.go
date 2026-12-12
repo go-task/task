@@ -2607,6 +2607,10 @@ task-1 ran successfully
 	buff.Reset()
 	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "parent"}))
 	assert.Contains(t, buff.String(), "child task deferred value-from-parent")
+	buff.Reset()
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "parent-with-if"}))
+	assert.Contains(t, buff.String(), "task-1 ran kept")
+	assert.NotContains(t, buff.String(), "task-1 ran skipped")
 }
 
 func TestDeferredTaskTimeout(t *testing.T) {
