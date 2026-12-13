@@ -132,7 +132,7 @@ and the system ones elsewhere. It takes precedence over the
 [`coreutils`](./config.md#coreutils) taskrc setting.
 
 For backward compatibility, a boolean is also accepted: `true` (`1`) maps to
-`system` and `false` (`0`) maps to `auto`.
+`turtle` and `false` (`0`) maps to `system`.
 
 ### `TASK_CORE_UTILS`
 

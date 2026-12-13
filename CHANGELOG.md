@@ -2,20 +2,38 @@
 
 ## Unreleased
 
+### 🐛 Fixes
+
+- Fixed `status` commands ignoring the `set` and `shopt` options, so a
+  failing command in a pipeline could mark a task as up to date even with
+  `pipefail` set (#2469, #3108 by @draarivpatel-ui).
+- Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks when
+  Task was not run from the Taskfile's directory, e.g. with `--dir`
+  (#3110, #3112 by @r0c0y).
+- Fixed parallel dependencies reporting only the first failure: when several
+  dependencies fail, Task now reports all of them, in the order they are
+  declared (#3050, #3074 by @intertermux-code).
+
+## v3.55.0 - 2026-12-01
+
 ### 🚀 Features
 
 - Task now ships with a brand new implementation of the POSIX and GNU core
   utilities. We explain more about it on
-  [this blog post](https://taskfile.dev/blog/an-update-on-the-coreutils).
+  [this blog post](https://taskfile.dev/blog/an-update-on-the-coreutils)
+  (#3107 by @andreynering).
 - Task's [watch functionality](https://taskfile.dev/docs/guide/watch)
   (`--watch` or `watch: true`) was partly rewritten to be significantly more
-  reliable, specially when it comes to detecting duplicated events.
+  reliable, especially when it comes to detecting duplicated events.
   We're now using [@helshabini](https://github.com/helshabini)'s
   [`fsbroker`](https://github.com/helshabini/fsbroker) package which is a lot
-  smarter than the custom code we had before.
+  smarter than the custom code we had before (#3064 by @andreynering).
 - Interactive selection prompts for `enum` variables now handle long lists: they
   show a scrollable window of choices, support case-insensitive search with `/`,
   and add Page Up/Page Down and Home/End navigation (#3071 by @vmaerten).
+- Added local Taskfile overrides: a git-ignored `Taskfile.override.yml` next to
+  the root Taskfile can replace or add tasks and change variables, environment
+  or settings, without editing the shared file (#1873, #3079 by @vmaerten).
 
 ### 🐛 Fixes
 
@@ -33,6 +51,9 @@
   Taskfile is redirected to `http` on the same host (#3091 by @vmaerten).
 - Fixed `--offline` failing when an `optional: true` remote include is not in
   the cache: the include is now skipped instead (#3076, #3081 by @Tidehyc).
+- Fixed a task not running after its sources changed when `--list --json` was
+  run in between, as editor integrations do when refreshing the task list
+  (#3109 by @r0c0y).
 
 ## v3.54.0 - 2026-10-01
 

@@ -47,7 +47,7 @@ func ParseCoreutilsMode(value string) (CoreutilsMode, error) {
 // CoreutilsFromEnv returns the mode set in the environment, reporting whether
 // one was selected. TASK_COREUTILS is checked first, with the legacy
 // TASK_CORE_UTILS as a fallback. Both accept a mode name or, for backward
-// compatibility, a boolean: true maps to system and false to auto. Values
+// compatibility, a boolean: true maps to turtle and false to system. Values
 // that are neither are ignored so the remaining fallbacks apply.
 func CoreutilsFromEnv() (CoreutilsMode, bool) {
 	for _, key := range []string{"COREUTILS", "CORE_UTILS"} {
@@ -60,9 +60,9 @@ func CoreutilsFromEnv() (CoreutilsMode, bool) {
 		}
 		if b, err := strconv.ParseBool(value); err == nil {
 			if b {
-				return CoreutilsSystem, true
+				return CoreutilsTurtle, true
 			}
-			return CoreutilsAuto, true
+			return CoreutilsSystem, true
 		}
 	}
 	return DefaultCoreutils, false

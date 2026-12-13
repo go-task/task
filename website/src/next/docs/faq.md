@@ -102,8 +102,8 @@ echo $a
 ## Are shell core utilities available on Windows?
 
 The most common ones, yes. This is possible because Task runs the core
-utilities from [charm.land/turtle](https://charm.land/turtle) and enables them
-by default on Windows for greater compatibility.
+utilities from [charm.land/turtle](https://github.com/charmbracelet/turtle)
+and enables them by default on Windows for greater compatibility.
 
 Which implementation runs is controlled by the
 [`coreutils`](./reference/config.md#coreutils) taskrc setting or the
@@ -124,7 +124,7 @@ The options are `turtle` (always Turtle), `system` (prefer the ones in PATH,
 falling back to Turtle), `auto` (Turtle on Windows, the system utilities
 elsewhere, the default) and `off` (run everything through the host system).
 The legacy `TASK_CORE_UTILS` boolean remains supported as a fallback, with
-`true` mapping to `system` and `false` to `auto`.
+`true` mapping to `turtle` and `false` to `system`.
 
-See the [charm.land/turtle](https://charm.land/turtle) repository for the full
-list of available utilities.
+See the [charm.land/turtle](https://github.com/charmbracelet/turtle)
+repository for the full list of available utilities.
