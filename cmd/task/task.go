@@ -17,6 +17,7 @@ import (
 	"github.com/go-task/task/v3/internal/filepathext"
 	"github.com/go-task/task/v3/internal/flags"
 	"github.com/go-task/task/v3/internal/logger"
+	"github.com/go-task/task/v3/internal/telemetry"
 	"github.com/go-task/task/v3/internal/version"
 	"github.com/go-task/task/v3/taskfile/ast"
 )
@@ -137,6 +138,25 @@ func run() error {
 		flags.WithFlags(),
 		task.WithVersionCheck(true),
 	)
+	ctx := context.Background()
+	// Export errors (e.g. a collector that is down) must not clutter every run.
+	otelError := func(err error) {
+		if flags.Verbose {
+			log.Errf(logger.Yellow, "task: OpenTelemetry: %v\n", err)
+		}
+	}
+	otelShutdown, err := telemetry.Initialize(ctx, otelError)
+	if err != nil {
+		// Tracing was asked for but is misconfigured: say so, but run anyway.
+		log.Warnf("task: OpenTelemetry tracing disabled: %v\n", err)
+	}
+	ctx = telemetry.ParentFromEnv(ctx)
+	defer func() {
+		if err := otelShutdown(ctx); err != nil {
+			otelError(err)
+		}
+	}()
+
 	if err := e.Setup(); err != nil {
 		return err
 	}
@@ -199,8 +219,6 @@ func run() error {
 	if !flags.Watch {
 		e.InterceptInterruptSignals()
 	}
-
-	ctx := context.Background()
 
 	if flags.Status {
 		return e.Status(ctx, calls...)
