@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 	"mvdan.cc/sh/v3/interp"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/go-task/task/v3/internal/slicesext"
 	"github.com/go-task/task/v3/internal/sort"
 	"github.com/go-task/task/v3/internal/summary"
+	"github.com/go-task/task/v3/internal/telemetry"
 	"github.com/go-task/task/v3/internal/templater"
 	"github.com/go-task/task/v3/taskfile/ast"
 )
@@ -101,7 +103,7 @@ func (e *Executor) Run(ctx context.Context, calls ...*Call) error {
 	}
 
 	if len(watchCalls) > 0 {
-		return e.watchTasks(watchCalls...)
+		return e.watchTasks(ctx, watchCalls...)
 	}
 
 	return nil
@@ -124,7 +126,13 @@ func (e *Executor) splitRegularAndWatchCalls(calls ...*Call) (regularCalls []*Ca
 }
 
 // RunTask runs a task by its name
-func (e *Executor) RunTask(ctx context.Context, call *Call) error {
+func (e *Executor) RunTask(ctx context.Context, call *Call) (err error) {
+	// Started before compiling so a task that can't compile (e.g. not found)
+	// still gets a span with its error.
+	ctx, span := e.startTaskSpan(ctx, call)
+	var errRecorded bool
+	defer func() { endTaskSpan(span, err, errRecorded) }()
+
 	// Inject prompted vars into call if available
 	if e.promptedVars != nil {
 		if call.Vars == nil {
@@ -142,8 +150,10 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 	if err != nil {
 		return err
 	}
+	taskCompiled(span, t)
 	if !shouldRunOnCurrentPlatform(t.Platforms) {
 		e.Logger.VerboseOutf(logger.Yellow, `task: %q not for current platform - ignored\n`, call.Task)
+		taskSkipped(span, skipReasonPlatform)
 		return nil
 	}
 
@@ -169,6 +179,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 			Coreutils: e.coreutils,
 		}); err != nil {
 			e.Logger.VerboseOutf(logger.Yellow, "task: if condition not met - skipped: %q\n", call.Task)
+			taskSkipped(span, skipReasonIf)
 			return nil
 		}
 	}
@@ -207,6 +218,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 	if err = e.startExecution(ctx, t, func(ctx context.Context) error {
 		e.Logger.VerboseErrf(logger.Magenta, "task: %q started\n", call.Task)
 		if err := e.runDeps(ctx, t); err != nil {
+			errRecorded = true // by the dep's span
 			return err
 		}
 
@@ -234,6 +246,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 					}
 					e.Logger.Errf(logger.Magenta, "task: Task %q is up to date\n", name)
 				}
+				taskSkipped(span, skipReasonUpToDate)
 				return nil
 			}
 		}
@@ -258,7 +271,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 
 		for i := range t.Cmds {
 			if t.Cmds[i].Defer {
-				defer e.runDeferred(t, call, i, t.Vars, &deferredExitCode)
+				defer e.runDeferred(ctx, t, call, i, t.Vars, &deferredExitCode)
 				continue
 			}
 
@@ -271,6 +284,7 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 					e.Logger.VerboseErrf(logger.Yellow, "task: task error ignored: %v\n", err)
 					continue
 				}
+				errRecorded = true // by the command's span
 
 				e.Logger.VerboseErrf(logger.Red, "task: %q failed: %v\n", call.Task, err)
 
@@ -279,11 +293,20 @@ func (e *Executor) RunTask(ctx context.Context, call *Call) error {
 				} else if _, ok := errors.AsType[*errors.TaskTimeoutError](err); ok {
 					deferredExitCode = errors.TimeoutExitCode
 				}
+				// A failed dep's or called task's exit code stays on its own span.
+				if deferredExitCode > 0 && t.Cmds[i].Cmd != "" {
+					taskExitCode(span, deferredExitCode)
+				}
 
 				return err
 			}
 		}
 		e.Logger.VerboseErrf(logger.Magenta, "task: %q finished\n", call.Task)
+		if e.Dry {
+			taskSkipped(span, skipReasonDryRun)
+		} else {
+			taskExecuted(span)
+		}
 		return nil
 	}); err != nil {
 		return &errors.TaskRunError{TaskName: t.Name(), Err: err}
@@ -354,8 +377,10 @@ func (e *Executor) runDeps(ctx context.Context, t *ast.Task) error {
 	return nil
 }
 
-func (e *Executor) runDeferred(t *ast.Task, call *Call, i int, vars *ast.Vars, deferredExitCode *uint8) {
-	ctx, cancel := context.WithCancel(context.Background())
+// runDeferred keeps ctx's span but not its cancellation: a deferred command
+// runs even when the task was cancelled.
+func (e *Executor) runDeferred(ctx context.Context, t *ast.Task, call *Call, i int, vars *ast.Vars, deferredExitCode *uint8) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 
 	cmd := t.Cmds[i]
@@ -378,7 +403,7 @@ func (e *Executor) runDeferred(t *ast.Task, call *Call, i int, vars *ast.Vars, d
 	}
 }
 
-func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i int) error {
+func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i int) (err error) {
 	cmd := t.Cmds[i]
 
 	// In place before the if condition, which would otherwise run unbounded.
@@ -389,6 +414,18 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		ctx, cancel = context.WithTimeoutCause(ctx, cmd.Timeout, timeout)
 		defer cancel()
 	}
+
+	ctx, span := e.startCommandSpan(ctx, cmd, i)
+	var errRecorded bool
+	defer func() {
+		spanErr := err
+		// With the task's ignore_error, RunTask drops the error it gets back.
+		if t.IgnoreError && isCommandFailure(err) {
+			commandErrorIgnored(span)
+			spanErr = nil
+		}
+		endCommandSpan(span, spanErr, errRecorded)
+	}()
 
 	// Check if condition for any command type
 	if strings.TrimSpace(cmd.If) != "" {
@@ -402,6 +439,7 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 				return timeout
 			}
 			e.Logger.VerboseOutf(logger.Yellow, "task: [%s] if condition not met - skipped\n", t.Name())
+			commandSkipped(span, skipReasonIf)
 			return nil
 		}
 	}
@@ -412,17 +450,24 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		defer reacquire()
 
 		err := e.RunTask(ctx, &Call{Task: cmd.Task, Vars: cmd.Vars, Silent: cmd.Silent, Indirect: true})
+		errRecorded = err != nil // by the called task's span
 		if err != nil && timedOut(ctx, timeout) {
 			err = timeout
+			errRecorded = false
 		}
 		if cmd.IgnoreError && isCommandFailure(err) {
 			e.Logger.VerboseErrf(logger.Yellow, "task: [%s] task error ignored: %v\n", t.Name(), err)
+			commandErrorIgnored(span)
 			return nil
+		}
+		if err == nil {
+			commandExecuted(span)
 		}
 		return err
 	case cmd.Cmd != "":
 		if !shouldRunOnCurrentPlatform(cmd.Platforms) {
 			e.Logger.VerboseOutf(logger.Yellow, "task: [%s] %s not for current platform - ignored\n", t.Name(), cmd.LogCmd)
+			commandSkipped(span, skipReasonPlatform)
 			return nil
 		}
 
@@ -431,6 +476,7 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		}
 
 		if e.Dry {
+			commandSkipped(span, skipReasonDryRun)
 			return nil
 		}
 
@@ -448,7 +494,7 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		err = execext.RunCommand(ctx, &execext.RunCommandOptions{
 			Command:   cmd.Cmd,
 			Dir:       t.Dir,
-			Env:       env.Get(t),
+			Env:       telemetry.Environ(ctx, env.Get(t)),
 			PosixOpts: slicesext.UniqueJoin(e.Taskfile.Set, t.Set, cmd.Set),
 			BashOpts:  slicesext.UniqueJoin(e.Taskfile.Shopt, t.Shopt, cmd.Shopt),
 			Stdin:     e.Stdin,
@@ -464,7 +510,11 @@ func (e *Executor) runCommand(ctx context.Context, t *ast.Task, call *Call, i in
 		}
 		if cmd.IgnoreError && isCommandFailure(err) {
 			e.Logger.VerboseErrf(logger.Yellow, "task: [%s] command error ignored: %v\n", t.Name(), err)
+			commandErrorIgnored(span)
 			return nil
+		}
+		if err == nil {
+			commandExecuted(span)
 		}
 		return err
 	default:
@@ -510,6 +560,8 @@ func (e *Executor) startExecution(ctx context.Context, t *ast.Task, execute func
 	if other, ok := e.executionHashes[h]; ok {
 		e.executionHashesMutex.Unlock()
 		e.Logger.VerboseErrf(logger.Magenta, "task: skipping execution of task: %s\n", h)
+		// If the other execution fails, RunTask marks this span failed too.
+		taskSkipped(trace.SpanFromContext(ctx), skipReasonDeduplicated)
 
 		// Release our execution slot to avoid blocking other tasks while we wait
 		reacquire := e.releaseConcurrencyLimit()

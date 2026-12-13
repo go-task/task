@@ -8,6 +8,7 @@ import (
 
 	"github.com/puzpuzpuz/xsync/v4"
 	"github.com/sajari/fuzzy"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/go-task/task/v3/internal/execext"
 	"github.com/go-task/task/v3/internal/fingerprint"
@@ -66,6 +67,9 @@ type (
 		Stdout io.Writer
 		Stderr io.Writer
 
+		// TracerProvider receives the spans; nil means the global provider.
+		TracerProvider trace.TracerProvider
+
 		// Internal
 		Taskfile           *ast.Taskfile
 		Logger             *logger.Logger
@@ -77,6 +81,7 @@ type (
 		EnableVersionCheck bool
 
 		coreutils execext.CoreutilsMode
+		tracer    trace.Tracer
 
 		fuzzyModel     *fuzzy.Model
 		fuzzyModelOnce sync.Once
@@ -688,4 +693,18 @@ type coreutilsOption struct {
 
 func (o *coreutilsOption) ApplyToExecutor(e *Executor) {
 	e.Coreutils = o.mode
+}
+
+// WithTracerProvider sets the OpenTelemetry provider that receives the
+// [Executor]'s spans, instead of the global one.
+func WithTracerProvider(tp trace.TracerProvider) *tracerProviderOption {
+	return &tracerProviderOption{tp}
+}
+
+type tracerProviderOption struct {
+	tp trace.TracerProvider
+}
+
+func (o *tracerProviderOption) ApplyToExecutor(e *Executor) {
+	e.TracerProvider = o.tp
 }

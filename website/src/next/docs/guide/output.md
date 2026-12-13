@@ -1,8 +1,8 @@
 ---
 title: Output and logging
 description:
-  Choose an output mode, hide command echoes, and display colors and failure
-  annotations in CI.
+  Choose an output mode, hide command echoes, display colors and failure
+  annotations in CI, and trace runs with OpenTelemetry.
 section: Guide
 docType: guide
 outline: deep
@@ -212,3 +212,71 @@ To continue after a selected failure, use `ignore_error`. See
 scope and examples.
 
 :::
+
+## Trace task runs with OpenTelemetry {#tracing}
+
+Task can send an [OpenTelemetry](https://opentelemetry.io) trace of each run:
+one span per task, with a child span for each of its commands and deps. A
+tracing backend such as [Jaeger](https://www.jaegertracing.io) then shows how
+long each step took and where a run failed.
+
+Tracing is off by default. Point Task at an OTLP/HTTP endpoint to turn it on:
+
+```shell
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 task build
+```
+
+Task reads the standard `OTEL_EXPORTER_OTLP_*` variables for the endpoint,
+headers, compression, certificate and timeout. Spans are only sent over
+OTLP/HTTP (protobuf); gRPC and other exporters are not supported, and Task warns
+and runs without tracing when `OTEL_EXPORTER_OTLP_PROTOCOL` or
+`OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` asks for another protocol. See the
+[environment reference](../reference/environment.md#opentelemetry-variables).
+
+### Spans
+
+| Span          | For                                       |
+| ------------- | ----------------------------------------- |
+| `<task name>` | a task, including deps and `task:` calls  |
+| `shell[<n>]`  | the task's `n`th command, a shell command |
+| `task:<name>` | a command that calls another task         |
+
+### Attributes
+
+| Attribute               | On              | Value                                                                    |
+| ----------------------- | --------------- | ------------------------------------------------------------------------ |
+| `task.name`             | task            | the task's name                                                          |
+| `task.call`             | task            | the name it was called with, e.g. a wildcard or an alias                 |
+| `task.indirect`         | task            | `true` for a dep or a `task:` call                                       |
+| `task.silent`           | task            | `true` when called with `silent`                                         |
+| `task.watch`            | task            | `true` for a task with `watch`                                           |
+| `task.dir`              | task            | the task's directory                                                     |
+| `task.outcome`          | task            | `executed`, `failed` or `skipped`                                        |
+| `task.skip_reason`      | skipped task    | `up_to_date`, `if`, `platform`, `deduplicated` or `dry_run`              |
+| `process.exit.code`     | task            | the exit code of the task's own shell command that failed (124: timeout) |
+| `command.index`         | command         | its index in `cmds`, from 0                                              |
+| `command.defer`         | command         | `true` for a `defer` command                                             |
+| `command.type`          | command         | `shell` or `task`                                                        |
+| `command.shell`         | shell command   | the command, [secret variables](./secret-variables.md) masked            |
+| `command.task`          | `task:` command | the called task                                                          |
+| `command.outcome`       | command         | `executed`, `failed` or `skipped`                                        |
+| `command.skip_reason`   | skipped command | `if`, `platform` or `dry_run`                                            |
+| `command.error_ignored` | command         | `true` when it failed with `ignore_error`                                |
+
+A deduplicated call shares the outcome of the execution it waited for: when that
+one fails, its span has both `task.outcome=failed` and
+`task.skip_reason=deduplicated`. A `task:` command is `executed` when the task
+it calls ran, was skipped or was deduplicated.
+
+A task that fails before Task resolves it, such as one that doesn't exist, keeps
+the name it was called with and only has `task.call`, `task.indirect`,
+`task.silent` and `task.outcome`.
+
+### Join an existing trace
+
+When `TRACEPARENT` (and `TRACESTATE`) is set, as by a CI job or a script that
+started a trace of its own, Task's spans join that trace instead of starting a
+new one. Task also sets `TRACEPARENT` for the shell commands in `cmds`, so a
+program that reads it, including a nested `task`, puts its spans under the
+command's. Other shell snippets (`sh:` variables, `status`, `preconditions` and
+`if`) don't get it.

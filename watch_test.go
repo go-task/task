@@ -98,6 +98,28 @@ task: task "default" finished running
 	assert.Equal(t, expectedOutput, strings.TrimSpace(buff.String()))
 }
 
+// TestFileWatchFailfast checks that the first run happens although failfast
+// cancels the context Run passes on once the regular calls are done.
+func TestFileWatchFailfast(t *testing.T) {
+	t.Parallel()
+
+	var buff syncBuffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/watch_failfast"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithWatch(true),
+		task.WithFailfast(true),
+	)
+	require.NoError(t, e.Setup())
+
+	go func() { _ = e.Run(t.Context(), &task.Call{Task: "default"}) }()
+
+	assert.Eventually(t, func() bool {
+		return strings.Contains(buff.String(), "Task running!")
+	}, 2*time.Second, 20*time.Millisecond)
+}
+
 // TestFileWatchNewDir checks that a directory created while watching is
 // watched without having to wait for the periodic sources rescan.
 func TestFileWatchNewDir(t *testing.T) {
