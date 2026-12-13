@@ -11,7 +11,7 @@ import (
 
 	"github.com/davecgh/go-spew/spew"
 	"github.com/google/uuid"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 	"mvdan.cc/sh/v3/shell"
 	"mvdan.cc/sh/v3/syntax"
 
@@ -109,7 +109,7 @@ func joinUrl(elem ...string) (string, error) {
 	}
 	// Use net/url.JoinPath rather than path.Join: the latter runs path.Clean,
 	// which collapses the "//" in a URL scheme (e.g. "http://" -> "http:/").
-	return url.JoinPath(elem[0], elem[1:]...)
+	return url.JoinPath(elem[0], elem[1:]...) // nolint:gosec // G125: joining path segments is what joinUrl is for
 }
 
 func merge(base map[string]any, v ...map[string]any) map[string]any {

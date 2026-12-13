@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/sebdah/goldie/v2"
@@ -343,6 +344,42 @@ func TestSecretVars(t *testing.T) {
 		),
 		WithTask("test-secret-key-order"),
 	)
+}
+
+func TestInteractiveEnumRef(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"deploy", "pipeline", "chained", "default-value", "explicit", "empty", "waiting-for-answer", "cached", "already-provided"} {
+		input := "j\r"
+		if name == "empty" {
+			input = "api\r"
+		}
+		opts := []ExecutorTestOption{
+			WithName(name),
+			WithTask(name),
+			WithInput(input),
+			WithExecutorOptions(
+				task.WithDir("testdata/interactive_enum_ref"),
+				task.WithAssumeTerm(true),
+				task.WithInteractive(true),
+				task.WithSilent(true),
+			),
+			WithPostProcessFn(func(t *testing.T, output []byte) []byte {
+				t.Helper()
+				// The final value verifies selection; discard terminal redraws,
+				// whose escape sequences depend on the platform and environment.
+				start := bytes.Index(output, []byte("Selected "))
+				require.NotEqual(t, -1, start)
+				return output[start:]
+			}),
+		}
+		if name == "cached" {
+			opts = append(opts, WithVar("COUNT_FILE", filepath.Join(t.TempDir(), "count")))
+		}
+		if name == "already-provided" {
+			opts = append(opts, WithTask("deploy"), WithVar("SERVICE", "db"))
+		}
+		NewExecutorTest(t, opts...)
+	}
 }
 
 func TestRequires(t *testing.T) {
@@ -1288,4 +1325,63 @@ func TestIf(t *testing.T) {
 		}
 		NewExecutorTest(t, opts...)
 	}
+}
+
+var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func TestAutomaticOverride(t *testing.T) {
+	t.Parallel()
+	const dir = "testdata/override"
+	NewExecutorTest(t,
+		WithName("discovered"),
+		WithExecutorOptions(task.WithDir(dir), task.WithSilent(true)),
+		WithTask("dev"),
+	)
+	NewExecutorTest(t,
+		WithName("added task location"),
+		WithExecutorOptions(task.WithDir(dir), task.WithSilent(true)),
+		WithTask("added"),
+		WithFixtureTemplating(),
+	)
+	// The invalid override in child/ must be ignored.
+	NewExecutorTest(t,
+		WithName("subdirectory"),
+		WithExecutorOptions(task.WithDir(dir+"/child"), task.WithSilent(true)),
+		WithTask("dev"),
+	)
+	NewExecutorTest(t,
+		WithName("merge"),
+		WithExecutorOptions(task.WithDir(dir+"/merge"), task.WithSilent(true)),
+		WithTask("dev"),
+	)
+	for _, include := range []string{"docs", "extra"} {
+		NewExecutorTest(t,
+			WithName("include "+include),
+			WithExecutorOptions(task.WithDir(dir+"/includes"), task.WithSilent(true)),
+			WithTask(include+":build"),
+		)
+	}
+	for _, name := range []string{"invalid_yaml", "missing_version", "newer_version", "forbidden_key", "redefined_include"} {
+		NewExecutorTest(t,
+			WithName("error "+name),
+			WithExecutorOptions(task.WithDir(dir+"/errors/"+name)),
+			WithSetupError(),
+			WithFixtureTemplating(),
+			// Decode errors print the raw path and a colored snippet.
+			WithPostProcessFn(func(_ *testing.T, b []byte) []byte {
+				b = ansiEscape.ReplaceAll(b, nil)
+				return bytes.ReplaceAll(b, []byte(`\`), []byte("/"))
+			}),
+		)
+	}
+	NewExecutorTest(t,
+		WithName("explicit file"),
+		WithExecutorOptions(task.WithDir(dir), task.WithEntrypoint(dir+"/Taskfile.yml"), task.WithSilent(true)),
+		WithTask("dev"),
+	)
+	NewExecutorTest(t,
+		WithName("explicit directory"),
+		WithExecutorOptions(task.WithDir(dir), task.WithEntrypoint(dir), task.WithSilent(true)),
+		WithTask("dev"),
+	)
 }

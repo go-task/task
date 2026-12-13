@@ -1,0 +1,15 @@
+version: '3'
+
+tasks:
+  root:
+    desc: sources next to the Taskfile
+    sources: [in.txt]
+    generates: [out.txt]
+    cmds: [cp in.txt out.txt]
+
+  sub:
+    desc: sources in the task's own dir
+    dir: sub
+    sources: [in.txt]
+    generates: [out.txt]
+    cmds: [cp in.txt out.txt]

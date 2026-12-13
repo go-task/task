@@ -13,6 +13,47 @@ editLink: false
 
 ::: v-pre
 
+## v3.55.0 - 2026-12-01
+
+### 🚀 Features
+
+- Task now ships with a brand new implementation of the POSIX and GNU core
+  utilities. We explain more about it on
+  [this blog post](https://taskfile.dev/blog/an-update-on-the-coreutils)
+  (#3107 by @andreynering).
+- Task's [watch functionality](https://taskfile.dev/docs/guide/watch)
+  (`--watch` or `watch: true`) was partly rewritten to be significantly more
+  reliable, especially when it comes to detecting duplicated events.
+  We're now using [@helshabini](https://github.com/helshabini)'s
+  [`fsbroker`](https://github.com/helshabini/fsbroker) package which is a lot
+  smarter than the custom code we had before (#3064 by @andreynering).
+- Interactive selection prompts for `enum` variables now handle long lists: they
+  show a scrollable window of choices, support case-insensitive search with `/`,
+  and add Page Up/Page Down and Home/End navigation (#3071 by @vmaerten).
+- Added local Taskfile overrides: a git-ignored `Taskfile.override.yml` next to
+  the root Taskfile can replace or add tasks and change variables, environment
+  or settings, without editing the shared file (#1873, #3079 by @vmaerten).
+
+### 🐛 Fixes
+
+- Fixed `--interactive` showing a text prompt instead of a selection menu for
+  `enum.ref` values computed by `sh:` variables (#2958, #3070 by @vmaerten).
+- Fixed Homebrew printing a `postflight` deprecation warning when installing or
+  upgrading the `go-task` cask (#3018, #3084 by @kemosabe-afk).
+- Fixed task names containing regex characters (e.g. `c++` or `deploy.prod`)
+  crashing Task or matching the wrong task when calling a task that has no
+  exact match (#2916 by @vsaraikin).
+- Fixed an `https` remote Taskfile being downloaded over an unencrypted
+  connection when the server redirects to `http`. Such a redirect now requires
+  `--insecure`, like an `http` entrypoint (#3091 by @vmaerten).
+- Fixed `remote.headers` being sent over plain `http` when an `https` remote
+  Taskfile is redirected to `http` on the same host (#3091 by @vmaerten).
+- Fixed `--offline` failing when an `optional: true` remote include is not in
+  the cache: the include is now skipped instead (#3076, #3081 by @Tidehyc).
+- Fixed a task not running after its sources changed when `--list --json` was
+  run in between, as editor integrations do when refreshing the task list
+  (#3109 by @r0c0y).
+
 ## v3.54.0 - 2026-10-01
 
 ### 🚀 Features

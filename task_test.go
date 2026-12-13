@@ -3,6 +3,7 @@ package task_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -605,6 +606,68 @@ func TestStatusTimestamp(t *testing.T) { // nolint:paralleltest // cannot run in
 	require.NoError(t, err, "generated.txt should be recreated after third run")
 }
 
+// TestListJSONUpToDateFromAnotherDir is a regression test for https://github.com/go-task/task/issues/3110.
+// --list --json must check sources against the Taskfile's directory (and a
+// task's own dir), not the directory Task was started from. Tests run from
+// the repository root, so this is the "task -d <dir> --list --json" case.
+func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest // cannot run in parallel
+	const dir = "testdata/list_json_dir"
+
+	tempDir := task.TempDir{
+		Remote:      filepathext.SmartJoin(dir, ".task"),
+		Fingerprint: filepathext.SmartJoin(dir, ".task"),
+	}
+	_ = os.RemoveAll(filepathext.SmartJoin(dir, ".task"))
+	_ = os.Remove(filepathext.SmartJoin(dir, "out.txt"))
+	_ = os.Remove(filepathext.SmartJoin(dir, "sub/out.txt"))
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir(dir),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithTempDir(tempDir),
+	)
+	require.NoError(t, e.Setup())
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}))
+	buff.Reset()
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true, FormatTaskListAsJSON: true})
+	require.NoError(t, err)
+
+	var output struct {
+		Tasks []struct {
+			Name     string `json:"name"`
+			UpToDate *bool  `json:"up_to_date"`
+		} `json:"tasks"`
+	}
+	require.NoError(t, json.Unmarshal(buff.Bytes(), &output))
+	require.Len(t, output.Tasks, 2)
+	for _, task := range output.Tasks {
+		require.NotNil(t, task.UpToDate, task.Name)
+		assert.True(t, *task.UpToDate, "%s should be up to date", task.Name)
+	}
+}
+
+// TestListWithUnexpandableDir checks that one task's dir that does not expand
+// does not fail listing the other tasks; it fails when that task runs.
+func TestListWithUnexpandableDir(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/list_bad_dir"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+	)
+	require.NoError(t, e.Setup())
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true})
+	require.NoError(t, err)
+	assert.Contains(t, buff.String(), "* ok:")
+	assert.Contains(t, buff.String(), "* odd:")
+}
+
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: checksum, deleting a generated file should cause the task to re-run,
 // not be skipped because the checksum file still matches.
@@ -652,6 +715,87 @@ func TestStatusChecksumMissingGenerated(t *testing.T) { // nolint:paralleltest /
 	assert.NotContains(t, buff.String(), "is up to date", "task should re-run when generated file is missing")
 	_, err = os.Stat(generatedFile)
 	require.NoError(t, err, "generated.txt should be recreated after third run")
+}
+
+// Listing the tasks as JSON reports whether each one is up-to-date. It must
+// not save a new fingerprint while doing so, or the next run skips a task whose
+// sources changed since it last ran.
+func TestJsonListDoesNotUpdateFingerprint(t *testing.T) { // nolint:paralleltest // changes the working directory
+	tests := []struct {
+		method string
+		// makeStale changes the sources after the first run, so that the
+		// task is no longer up-to-date with the given method.
+		makeStale func(t *testing.T, dir string)
+	}{
+		{
+			method: "checksum",
+			makeStale: func(t *testing.T, dir string) {
+				t.Helper()
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "source.txt"), []byte("changed"), 0o644))
+			},
+		},
+		{
+			method: "timestamp",
+			makeStale: func(t *testing.T, dir string) {
+				t.Helper()
+				// Make the source newer than the saved timestamp but older
+				// than now, without depending on the file system's clock.
+				saved := time.Now().Add(-2 * time.Hour)
+				modified := time.Now().Add(-time.Hour)
+				require.NoError(t, os.Chtimes(filepath.Join(dir, ".task", "timestamp", "build"), saved, saved))
+				require.NoError(t, os.Chtimes(filepath.Join(dir, "source.txt"), modified, modified))
+			},
+		},
+	}
+
+	for _, tt := range tests { // nolint:paralleltest // changes the working directory
+		t.Run(tt.method, func(t *testing.T) {
+			dir := t.TempDir()
+			// Like `task --list --json`, which is run from the project's
+			// directory.
+			t.Chdir(dir)
+			taskfile := fmt.Sprintf(`version: '3'
+
+tasks:
+  build:
+    desc: Build
+    method: %s
+    sources: [source.txt]
+    cmds:
+      - echo building
+`, tt.method)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o644))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "source.txt"), []byte("original"), 0o644))
+
+			var buff bytes.Buffer
+			e := task.NewExecutor(
+				task.WithDir(dir),
+				task.WithStdout(&buff),
+				task.WithStderr(&buff),
+				task.WithTempDir(task.TempDir{
+					Remote:      filepath.Join(dir, ".task"),
+					Fingerprint: filepath.Join(dir, ".task"),
+				}),
+			)
+			require.NoError(t, e.Setup())
+			require.NoError(t, e.Run(t.Context(), &task.Call{Task: "build"}))
+
+			tt.makeStale(t, dir)
+
+			buff.Reset()
+			_, err := e.ListTasks(task.ListOptions{
+				ListOnlyTasksWithDescriptions: true,
+				FormatTaskListAsJSON:          true,
+			})
+			require.NoError(t, err)
+			assert.Contains(t, buff.String(), `"up_to_date": false`)
+
+			buff.Reset()
+			require.NoError(t, e.Run(t.Context(), &task.Call{Task: "build"}))
+			assert.NotContains(t, buff.String(), "is up to date")
+			assert.Contains(t, buff.String(), "building")
+		})
+	}
 }
 
 // The injected fingerprint variable follows the method the up-to-date check
@@ -1346,6 +1490,56 @@ func TestIncludesRemote(t *testing.T) {
 	}
 }
 
+func TestIncludesRemoteOptionalOfflineCacheMiss(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		dir     string
+		wantErr string
+	}{
+		{
+			name: "optional include is skipped",
+			dir:  "testdata/includes_remote_optional_offline",
+		},
+		{
+			name:    "non-optional include still fails",
+			dir:     "testdata/includes_remote_nonoptional_offline",
+			wantErr: "was not found in the cache",
+		},
+		{
+			name:    "non-optional nested include still fails",
+			dir:     "testdata/includes_remote_optional_parent_offline",
+			wantErr: "was not found in the cache",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buff bytes.Buffer
+			e := task.NewExecutor(
+				task.WithDir(tt.dir),
+				task.WithStdout(&buff),
+				task.WithStderr(&buff),
+				task.WithOffline(true),
+				task.WithRemoteCacheDir(t.TempDir()),
+			)
+
+			err := e.Setup()
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.NoError(t, e.Run(t.Context(), &task.Call{Task: "local"}))
+			assert.Contains(t, buff.String(), "Hello from local")
+		})
+	}
+}
+
 func TestIncludeCycle(t *testing.T) {
 	t.Parallel()
 
@@ -1492,7 +1686,7 @@ func TestIncludesHttp(t *testing.T) {
 							t.Parallel()
 							task, err := e.CompiledTask(&task.Call{Task: tc.name})
 							require.NoError(t, err)
-							assert.Equal(t, tc.dir, task.Dir)
+							assert.Equal(t, filepath.ToSlash(tc.dir), task.Dir)
 						})
 					}
 				})
@@ -3439,6 +3633,26 @@ func TestWildcard(t *testing.T) {
 			name:           "multiple matches",
 			call:           "wildcard-foo-bar",
 			expectedOutput: "Hello foo-bar\n",
+		},
+		{
+			name:           "regex metacharacters are matched literally",
+			call:           "c++",
+			expectedOutput: "Building c++\n",
+		},
+		{
+			name:    "regex metacharacters do not match as a pattern",
+			call:    "cxx",
+			wantErr: true,
+		},
+		{
+			name:           "a dot matches itself",
+			call:           "deploy.prod",
+			expectedOutput: "Deploying prod\n",
+		},
+		{
+			name:    "a dot is not a wildcard",
+			call:    "deploy-prod",
+			wantErr: true,
 		},
 	}
 
