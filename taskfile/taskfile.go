@@ -81,7 +81,7 @@ func RemoteExists(ctx context.Context, u url.URL, client *http.Client) (*url.URL
 		if u.Path == "" {
 			u.Path = "/"
 		}
-		alt := u.JoinPath(taskfile)
+		alt := u.JoinPath(taskfile) // nolint:gosec // G125: taskfile comes from the fixed DefaultTaskfiles list
 		req.URL = alt
 
 		// Try the alternative URL
