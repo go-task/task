@@ -8,7 +8,7 @@
   ],
   "addLabels": ["area: dependencies"],
   "osvVulnerabilityAlerts": true,
-  "postUpdateOptions": ["gomodTidy"],
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "constraints": {
     "go": "1.26.4"
   },
