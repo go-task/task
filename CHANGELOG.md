@@ -7,6 +7,9 @@
 - Fixed `status` commands ignoring the `set` and `shopt` options, so a
   failing command in a pipeline could mark a task as up to date even with
   `pipefail` set (#2469, #3108 by @draarivpatel-ui).
+- Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks when
+  Task was not run from the Taskfile's directory, e.g. with `--dir`
+  (#3110, #3112 by @r0c0y).
 
 ## v3.55.0 - 2026-12-01
 
