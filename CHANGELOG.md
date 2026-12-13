@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### 🐛 Fixes
+
+- Fixed `status` commands ignoring the `set` and `shopt` options, so a
+  failing command in a pipeline could mark a task as up to date even with
+  `pipefail` set (#2469, #3108 by @draarivpatel-ui).
+
 ## v3.55.0 - 2026-12-01
 
 ### 🚀 Features
