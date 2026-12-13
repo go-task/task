@@ -8,12 +8,14 @@ import (
 
 // Var represents either a static or dynamic variable.
 type Var struct {
-	Value  any
-	Live   any
-	Sh     *string
-	Ref    string
-	Dir    string
-	Secret bool
+	Value any
+	Live  any
+	Sh    *string
+	Ref   string
+	Dir   string
+	// SourceTaskfile records the file that declared a global variable.
+	SourceTaskfile string `json:"-" yaml:"-"`
+	Secret         bool
 }
 
 func (v *Var) UnmarshalYAML(node *yaml.Node) error {

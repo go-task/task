@@ -1,12 +1,15 @@
 package task
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
 	"github.com/go-task/task/v3/internal/filepathext"
+	"github.com/go-task/task/v3/taskfile"
 	"github.com/go-task/task/v3/taskfile/ast"
 )
 
@@ -131,5 +134,82 @@ func TestGetSpecialVarsRemote(t *testing.T) {
 			assert.Equal(t, tt.wantTaskfileDir, vars["TASKFILE_DIR"], "TASKFILE_DIR")
 			assert.Equal(t, tt.wantTaskDir, vars["TASK_DIR"], "TASK_DIR")
 		})
+	}
+}
+
+// Global vars and env values should resolve TASKFILE_DIR where they were
+// declared, not in the Taskfile containing the executed task.
+func TestIncludedTaskfileVariableOrigins(t *testing.T) {
+	root := t.TempDir()
+	sources := map[string]string{
+		"Taskfile.yml": `version: '3'
+vars:
+  ROOT: '{{.TASKFILE_DIR}}'
+env:
+  ROOT_ENV: '{{.TASKFILE_DIR}}'
+includes:
+  level1:
+    taskfile: level1/Taskfile.yml
+    dir: level1
+tasks:
+  noop:
+    cmd: echo root
+`,
+		"level1/Taskfile.yml": `version: '3'
+vars:
+  LEVEL1: '{{.TASKFILE_DIR}}'
+env:
+  LEVEL1_ENV: '{{.TASKFILE_DIR}}'
+includes:
+  level2:
+    taskfile: level2/Taskfile.yml
+    dir: level2
+tasks:
+  noop:
+    cmd: echo level1
+`,
+		"level1/level2/Taskfile.yml": `version: '3'
+vars:
+  LEVEL2: '{{.TASKFILE_DIR}}'
+env:
+  LEVEL2_ENV: '{{.TASKFILE_DIR}}'
+tasks:
+  show:
+    cmd: echo hello
+`,
+	}
+	for path, body := range sources {
+		filename := filepath.Join(root, path)
+		assert.NoError(t, os.MkdirAll(filepath.Dir(filename), 0o755))
+		assert.NoError(t, os.WriteFile(filename, []byte(body), 0o644))
+	}
+	node, err := taskfile.NewRootNode(filepath.Join(root, "Taskfile.yml"), root, false, 0)
+	assert.NoError(t, err)
+	graph, err := taskfile.NewReader().Read(context.Background(), node)
+	assert.NoError(t, err)
+	merged, err := graph.Merge()
+	assert.NoError(t, err)
+	selected, ok := merged.Tasks.Get("level1:level2:show")
+	assert.True(t, ok)
+	compiler := &Compiler{
+		Dir: root, Entrypoint: filepath.Join(root, "Taskfile.yml"),
+		UserWorkingDir: root,
+		TaskfileVars:   merged.Vars, TaskfileEnv: merged.Env,
+	}
+	vars, err := compiler.GetVariables(selected, nil)
+	assert.NoError(t, err)
+	currentTaskfileDir, _ := vars.Get("TASKFILE_DIR")
+	assert.Equal(t, filepath.ToSlash(filepath.Join(root, "level1", "level2")), currentTaskfileDir.Value)
+	for key, expected := range map[string]string{
+		"ROOT":       root,
+		"ROOT_ENV":   root,
+		"LEVEL1":     filepath.Join(root, "level1"),
+		"LEVEL1_ENV": filepath.Join(root, "level1"),
+		"LEVEL2":     filepath.Join(root, "level1", "level2"),
+		"LEVEL2_ENV": filepath.Join(root, "level1", "level2"),
+	} {
+		value, present := vars.Get(key)
+		assert.True(t, present, "missing %s", key)
+		assert.Equal(t, filepath.ToSlash(expected), value.Value, "%s", key)
 	}
 }

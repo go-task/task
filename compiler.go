@@ -61,6 +61,17 @@ func (c *Compiler) getVariables(t *ast.Task, call *Call, evaluateShVars bool) (*
 
 	getRangeFunc := func(dir string) func(k string, v ast.Var) error {
 		return func(k string, v ast.Var) error {
+			if v.SourceTaskfile != "" && k != "TASKFILE_DIR" {
+				// Global vars and env declarations use the TASKFILE_DIR of their
+				// own file. Restore the task's value after this one declaration.
+				original, _ := result.Get("TASKFILE_DIR")
+				from := ""
+				if !taskfile.IsRemoteEntrypoint(v.SourceTaskfile) {
+					from = filepath.ToSlash(filepath.Dir(v.SourceTaskfile))
+				}
+				result.Set("TASKFILE_DIR", ast.Var{Value: from})
+				defer result.Set("TASKFILE_DIR", original)
+			}
 			cache := &templater.Cache{Vars: result}
 			// Replace values
 			newVar := templater.ReplaceVar(v, cache)
