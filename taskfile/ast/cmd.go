@@ -96,6 +96,10 @@ func (c *Cmd) UnmarshalYAML(node *yaml.Node) error {
 			if cmdStruct.Defer.Cmd != "" {
 				c.Defer = true
 				c.Cmd = cmdStruct.Defer.Cmd
+				c.If = cmdStruct.If
+				if c.If == "" {
+					c.If = cmdStruct.Defer.If
+				}
 				c.Silent = cmdStruct.Silent
 				return nil
 			}
@@ -105,6 +109,10 @@ func (c *Cmd) UnmarshalYAML(node *yaml.Node) error {
 				c.Defer = true
 				c.Task = cmdStruct.Defer.Task
 				c.Vars = cmdStruct.Defer.Vars
+				c.If = cmdStruct.If
+				if c.If == "" {
+					c.If = cmdStruct.Defer.If
+				}
 				c.Silent = cmdStruct.Defer.Silent
 				return nil
 			}
