@@ -10,6 +10,7 @@ type Defer struct {
 	Cmd     string
 	Task    string
 	Vars    *Vars
+	If      string
 	Silent  bool
 	Timeout string
 }
@@ -28,8 +29,10 @@ func (d *Defer) UnmarshalYAML(node *yaml.Node) error {
 	case yaml.MappingNode:
 		var deferStruct struct {
 			Defer   string
+			Cmd     string
 			Task    string
 			Vars    *Vars
+			If      string
 			Silent  bool
 			Timeout string
 		}
@@ -37,8 +40,12 @@ func (d *Defer) UnmarshalYAML(node *yaml.Node) error {
 			return errors.NewTaskfileDecodeError(err, node)
 		}
 		d.Cmd = deferStruct.Defer
+		if d.Cmd == "" {
+			d.Cmd = deferStruct.Cmd
+		}
 		d.Task = deferStruct.Task
 		d.Vars = deferStruct.Vars
+		d.If = deferStruct.If
 		d.Silent = deferStruct.Silent
 		d.Timeout = deferStruct.Timeout
 		return nil

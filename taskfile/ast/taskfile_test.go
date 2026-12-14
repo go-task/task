@@ -28,6 +28,9 @@ vars:
 		yamlDeferredCallWithTimeout = `{ defer: { task: some_task }, timeout: 1s }`
 		yamlDeferredCmd             = `defer: echo 'test'`
 		yamlDeferredCmdWithTimeout  = `{ defer: echo 'test', timeout: 1s }`
+		yamlDeferredCmdWithIf       = `{ defer: echo 'test', if: 'true' }`
+		yamlDeferredCmdNestedIf     = `defer: { cmd: echo 'test', if: 'true' }`
+		yamlDeferredCallWithIf      = `{ defer: { task: some_task }, if: 'true' }`
 	)
 	tests := []struct {
 		content  string
@@ -90,6 +93,21 @@ vars:
 			yamlDeferredCmdWithTimeout,
 			&ast.Cmd{},
 			&ast.Cmd{Cmd: `echo 'test'`, Defer: true, Timeout: time.Second},
+		},
+		{
+			yamlDeferredCmdWithIf,
+			&ast.Cmd{},
+			&ast.Cmd{Cmd: `echo 'test'`, Defer: true, If: "true"},
+		},
+		{
+			yamlDeferredCmdNestedIf,
+			&ast.Cmd{},
+			&ast.Cmd{Cmd: `echo 'test'`, Defer: true, If: "true"},
+		},
+		{
+			yamlDeferredCallWithIf,
+			&ast.Cmd{},
+			&ast.Cmd{Task: "some_task", Defer: true, If: "true"},
 		},
 		{
 			yamlDep,
