@@ -879,6 +879,14 @@ tasks:
           task: cleanup-task
           vars:
             CLEANUP_MODE: full
+      # Deferred command with a condition: `if` goes next to `defer`
+      # (or inside it, together with `cmd`) and is evaluated when the
+      # deferred command runs, not when it is registered
+      - defer: docker rm -f {{.CONTAINER_NAME}}
+        if: '[ "{{.CI}}" = "false" ]'
+      - defer:
+          cmd: docker rm -f {{.CONTAINER_NAME}}
+          if: '[ "{{.CI}}" = "false" ]'
 ```
 
 ### For Loops
