@@ -104,6 +104,18 @@ Set up the repository:
 curl -1sLf 'https://dl.cloudsmith.io/public/task/task/setup.deb.sh' | sudo -E bash
 ```
 
+::: tip
+
+If the script reports that your distribution isn't supported, set the closest
+one it knows. The package works on any distribution. For example, on LMDE 7
+(based on Debian 13):
+
+```shell
+curl -1sLf 'https://dl.cloudsmith.io/public/task/task/setup.deb.sh' | distro=debian codename=trixie version=13 sudo -E bash
+```
+
+:::
+
 Install Task:
 
 ```shell

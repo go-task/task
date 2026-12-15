@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### 🐛 Fixes
+
+- Fixed `status` commands ignoring the `set` and `shopt` options, so a
+  failing command in a pipeline could mark a task as up to date even with
+  `pipefail` set (#2469, #3108 by @draarivpatel-ui).
+- Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks when
+  Task was not run from the Taskfile's directory, e.g. with `--dir`
+  (#3110, #3112 by @r0c0y).
+- Fixed parallel dependencies reporting only the first failure: when several
+  dependencies fail, Task now reports all of them, in the order they are
+  declared (#3050, #3074 by @intertermux-code).
+
 ## v3.55.0 - 2026-12-01
 
 ### 🚀 Features
