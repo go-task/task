@@ -3,6 +3,7 @@ package task_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -605,6 +606,68 @@ func TestStatusTimestamp(t *testing.T) { // nolint:paralleltest // cannot run in
 	require.NoError(t, err, "generated.txt should be recreated after third run")
 }
 
+// TestListJSONUpToDateFromAnotherDir is a regression test for https://github.com/go-task/task/issues/3110.
+// --list --json must check sources against the Taskfile's directory (and a
+// task's own dir), not the directory Task was started from. Tests run from
+// the repository root, so this is the "task -d <dir> --list --json" case.
+func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest // cannot run in parallel
+	const dir = "testdata/list_json_dir"
+
+	tempDir := task.TempDir{
+		Remote:      filepathext.SmartJoin(dir, ".task"),
+		Fingerprint: filepathext.SmartJoin(dir, ".task"),
+	}
+	_ = os.RemoveAll(filepathext.SmartJoin(dir, ".task"))
+	_ = os.Remove(filepathext.SmartJoin(dir, "out.txt"))
+	_ = os.Remove(filepathext.SmartJoin(dir, "sub/out.txt"))
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir(dir),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithTempDir(tempDir),
+	)
+	require.NoError(t, e.Setup())
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}))
+	buff.Reset()
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true, FormatTaskListAsJSON: true})
+	require.NoError(t, err)
+
+	var output struct {
+		Tasks []struct {
+			Name     string `json:"name"`
+			UpToDate *bool  `json:"up_to_date"`
+		} `json:"tasks"`
+	}
+	require.NoError(t, json.Unmarshal(buff.Bytes(), &output))
+	require.Len(t, output.Tasks, 2)
+	for _, task := range output.Tasks {
+		require.NotNil(t, task.UpToDate, task.Name)
+		assert.True(t, *task.UpToDate, "%s should be up to date", task.Name)
+	}
+}
+
+// TestListWithUnexpandableDir checks that one task's dir that does not expand
+// does not fail listing the other tasks; it fails when that task runs.
+func TestListWithUnexpandableDir(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/list_bad_dir"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+	)
+	require.NoError(t, e.Setup())
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true})
+	require.NoError(t, err)
+	assert.Contains(t, buff.String(), "* ok:")
+	assert.Contains(t, buff.String(), "* odd:")
+}
+
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: checksum, deleting a generated file should cause the task to re-run,
 // not be skipped because the checksum file still matches.
@@ -1061,6 +1124,29 @@ func TestCyclicDep(t *testing.T) {
 	err := e.Run(t.Context(), &task.Call{Task: "task-1"})
 	var taskCalledTooManyTimesError *errors.TaskCalledTooManyTimesError
 	assert.ErrorAs(t, err, &taskCalledTooManyTimesError)
+}
+
+func TestParallelDepsReportAllFailures(t *testing.T) {
+	t.Parallel()
+
+	const dir = "testdata/deps_fail"
+
+	e := task.NewExecutor(
+		task.WithDir(dir),
+		task.WithStdout(io.Discard),
+		task.WithStderr(io.Discard),
+	)
+	require.NoError(t, e.Setup())
+	err := e.Run(t.Context(), &task.Call{Task: "default"})
+	require.Error(t, err)
+	// Both failing deps must be surfaced, not just the first one, and in the
+	// order they are declared.
+	assert.Equal(t,
+		"task: Failed to run task \"default\": "+
+			"task: Failed to run task \"fail-1\": exit status 1\n"+
+			"task: Failed to run task \"fail-2\": exit status 1",
+		err.Error(),
+	)
 }
 
 func TestTaskVersion(t *testing.T) {
