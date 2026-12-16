@@ -509,6 +509,16 @@ tasks:
     cmds:
       - ./deploy.sh
 
+  # Evaluate the condition in the parent task before starting the dependency.
+  # A non-zero exit from notify does not stop publish.
+  publish:
+    deps:
+      - task: notify
+        if: 'test -n "$NOTIFY_URL"'
+        ignore_error: true
+    cmds:
+      - ./publish.sh
+
   # Silent dependencies
   main:
     deps:
