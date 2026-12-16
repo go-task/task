@@ -3694,3 +3694,38 @@ func enableExperimentForTest(t *testing.T, e *experiments.Experiment, val int) {
 	}
 	t.Cleanup(func() { *e = prev })
 }
+
+func TestListJSONCustomStatus(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(`version: '3'
+tasks:
+  custom:
+    status: ['echo ran > marker']
+  mixed:
+    sources: [Taskfile.yml]
+    status: ['echo ran > marker']
+  plain:
+    cmds: [echo]
+`), 0o600))
+
+	var buf bytes.Buffer
+	e := task.NewExecutor(task.WithDir(dir), task.WithStdout(&buf))
+	require.NoError(t, e.Setup())
+	_, err := e.ListTasks(task.ListOptions{FormatTaskListAsJSON: true})
+	require.NoError(t, err)
+
+	var output struct {
+		Tasks []map[string]any `json:"tasks"`
+	}
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &output))
+	require.Len(t, output.Tasks, 3)
+	for _, entry := range output.Tasks {
+		if entry["name"] == "plain" {
+			assert.Equal(t, false, entry["up_to_date"])
+		} else {
+			assert.NotContains(t, entry, "up_to_date", entry["name"])
+		}
+	}
+	assert.NoFileExists(t, filepath.Join(dir, "marker"))
+}
