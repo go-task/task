@@ -39,3 +39,9 @@ tasks:
   slow-cleanup:
     cmds:
       - sleep 1 && echo 'cleanup completed'
+
+  parent-with-if:
+    cmds:
+      - defer: { task: 'task-1', vars: { PARAM: 'skipped' }, if: 'false' }
+      - defer: { task: 'task-1', vars: { PARAM: 'kept' }, if: 'true' }
+      - echo 'parent ran'
