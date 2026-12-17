@@ -39,6 +39,53 @@ func TestFastRecursiveGlob(t *testing.T) {
 	require.Equal(t, []string{filepath.ToSlash(files[2])}, got)
 }
 
+func TestFastRecursiveGlobTrailingGlobstar(t *testing.T) {
+	t.Parallel()
+
+	root := filepath.Join(t.TempDir(), "root")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "x", "a", "b"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "y", "x", "a"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "z"), 0o755))
+
+	files := []string{
+		filepath.Join(root, "f.txt"),
+		filepath.Join(root, "x", "a", "b", "f.txt"),
+		filepath.Join(root, "x", "a", "f.txt"),
+		filepath.Join(root, "x", "f.txt"),
+		filepath.Join(root, "y", "x", "a", "f.txt"),
+		filepath.Join(root, "y", "x", "f.txt"),
+		filepath.Join(root, "z", "x"),
+	}
+	for _, file := range files {
+		require.NoError(t, os.WriteFile(file, nil, 0o600))
+	}
+
+	got, ok, err := FastRecursiveGlob(filepath.Join(root, "**", "x", "**"))
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, []string{
+		filepath.ToSlash(files[1]),
+		filepath.ToSlash(files[2]),
+		filepath.ToSlash(files[3]),
+		filepath.ToSlash(files[4]),
+		filepath.ToSlash(files[5]),
+	}, got)
+
+	got, ok, err = FastRecursiveGlob(filepath.Join(root, "**", "x", "a", "**"))
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, []string{
+		filepath.ToSlash(files[1]),
+		filepath.ToSlash(files[2]),
+		filepath.ToSlash(files[4]),
+	}, got)
+
+	got, ok, err = FastRecursiveGlob(filepath.Join(root, "**", "**"))
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Len(t, got, len(files))
+}
+
 func TestFastRecursiveGlobFallback(t *testing.T) {
 	t.Parallel()
 
@@ -51,6 +98,7 @@ func TestFastRecursiveGlobFallback(t *testing.T) {
 		{name: "wildcard root", pattern: filepath.Join(root, "*", "**", "*.yaml")},
 		{name: "brace suffix", pattern: filepath.Join(root, "**", "*.{yaml,yml}")},
 		{name: "multiple recursive markers", pattern: filepath.Join(root, "**", "nested", "**", "*.yaml")},
+		{name: "repeated recursive marker", pattern: filepath.Join(root, "**", "**", "*.yaml")},
 	}
 
 	for _, tt := range tests {
