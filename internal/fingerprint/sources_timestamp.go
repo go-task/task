@@ -28,6 +28,25 @@ func (checker *TimestampChecker) IsUpToDate(t *ast.Task) (bool, error) {
 		return false, nil
 	}
 
+	// After a failed run, the generated files can be newer than the sources
+	// although the task did not finish, so the task runs again.
+	failedFile := checker.failedFilePath(t)
+	_, err := os.Stat(failedFile)
+	failed := err == nil
+
+	upToDate, err := checker.compareTimestamps(t)
+	if err != nil || !failed {
+		return upToDate, err
+	}
+	if !checker.dry {
+		if err := os.Remove(failedFile); err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+func (checker *TimestampChecker) compareTimestamps(t *ast.Task) (bool, error) {
 	sources, err := Globs(t.Dir, t.Sources, t.ShouldUseGitignore())
 	if err != nil {
 		return false, nil
@@ -163,11 +182,23 @@ func anyFileNewerThan(files []string, givenTime time.Time) (bool, error) {
 	return false, nil
 }
 
-// OnError implements the Checker interface
-func (*TimestampChecker) OnError(t *ast.Task) error {
-	return nil
+// OnError implements the Checker interface. It marks the task as failed, so it
+// is not up to date on the next run.
+func (checker *TimestampChecker) OnError(t *ast.Task) error {
+	if len(t.Sources) == 0 {
+		return nil
+	}
+	failedFile := checker.failedFilePath(t)
+	if err := os.MkdirAll(filepath.Dir(failedFile), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(failedFile, nil, 0o644)
 }
 
 func (checker *TimestampChecker) timestampFilePath(t *ast.Task) string {
 	return filepath.Join(checker.tempDir, "timestamp", normalizeFilename(t.Task))
+}
+
+func (checker *TimestampChecker) failedFilePath(t *ast.Task) string {
+	return checker.timestampFilePath(t) + ".failed"
 }
