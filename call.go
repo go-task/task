@@ -7,5 +7,6 @@ type Call struct {
 	Task     string
 	Vars     *ast.Vars
 	Silent   bool
-	Indirect bool // True if the task was called by another task
+	Indirect bool        // True if the task was called by another task
+	Output   *ast.Output // Output style inherited from calling the task
 }
