@@ -184,7 +184,9 @@ tasks remain hidden.
 
 ## Explain a task in detail {#display-summary-of-task}
 
-Running `task --summary task-name` will show a summary of a task. The following
+The `desc` attribute is a short description shown in `task --list`. Use the
+`summary` attribute for longer documentation shown by `task --summary`. Running
+`task --summary task-name` will show a summary of a task. The following
 Taskfile:
 
 ```yaml
