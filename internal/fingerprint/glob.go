@@ -30,14 +30,14 @@ func Globs(dir string, globs []*ast.Glob, useGitignore bool) ([]string, error) {
 	return collectKeys(resultMap), nil
 }
 
-func glob(dir string, g string) ([]string, error) {
-	g = filepathext.SmartJoin(dir, g)
+func glob(dir string, pattern string) ([]string, error) {
+	g := filepathext.SmartJoin(dir, pattern)
 
 	if results, ok, err := fsext.FastRecursiveGlob(g); ok {
 		return results, err
 	}
 
-	fs, err := execext.ExpandFields(g)
+	fs, err := execext.ExpandFields(dir, pattern)
 	if err != nil {
 		return nil, err
 	}

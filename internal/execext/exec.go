@@ -13,6 +13,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 
 	"github.com/go-task/task/v3/errors"
+	"github.com/go-task/task/v3/internal/filepathext"
 )
 
 // ErrNilOptions is returned when a nil options is given
@@ -127,12 +128,11 @@ func ExpandLiteral(s string) (string, error) {
 	return expand.Literal(cfg, word)
 }
 
-// ExpandFields is a wrapper around [expand.Fields]. It will escape the input
-// string, expand any shell symbols (such as '~') and resolve any environment
-// variables. It also expands brace expressions ({a.b}) and globs (*/**) and
-// returns the results as a list of strings.
-func ExpandFields(s string) ([]string, error) {
-	s = escape(s)
+// ExpandFields expands a file pattern relative to dir using shell field expansion.
+func ExpandFields(dir, pattern string) ([]string, error) {
+	// The working directory comes from the filesystem. Its apostrophes are literal.
+	dir = strings.ReplaceAll(dir, "'", `"'"`)
+	s := escape(filepathext.SmartJoin(dir, pattern))
 	p := syntax.NewParser()
 	var words []*syntax.Word
 	for w, err := range p.WordsSeq(strings.NewReader(s)) {
