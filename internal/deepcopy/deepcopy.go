@@ -118,6 +118,10 @@ func TraverseStringsFunc[T any](v T, fn func(v string) (string, error)) (T, erro
 			}
 
 		case reflect.Slice:
+			// Keep nil slices nil
+			if v.IsNil() {
+				return nil
+			}
 			// Create an empty copy from the original value's type
 			copy.Set(reflect.MakeSlice(v.Type(), v.Len(), v.Cap()))
 			// Loop over each element and call traverseFunc recursively
@@ -128,15 +132,16 @@ func TraverseStringsFunc[T any](v T, fn func(v string) (string, error)) (T, erro
 			}
 
 		case reflect.Map:
+			// Keep nil maps nil
+			if v.IsNil() {
+				return nil
+			}
 			// Create an empty copy from the original value's type
 			copy.Set(reflect.MakeMap(v.Type()))
 			// Loop over each key
 			for _, key := range v.MapKeys() {
 				// Create a copy of each map index
 				originalValue := v.MapIndex(key)
-				if originalValue.IsNil() {
-					continue
-				}
 				copyValue := reflect.New(originalValue.Type()).Elem()
 				// Call traverseFunc recursively
 				if err := traverseFunc(copyValue, originalValue); err != nil {
