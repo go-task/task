@@ -47,7 +47,9 @@ also call `docs:build` from another task's `cmds` or `deps`.
 
 An include path can point to a file or a directory. With `docs: ./docs`, Task
 looks for a supported Taskfile name in that directory. Paths are relative to the
-including file, and included Taskfiles must use the same schema version.
+including file. An included Taskfile must use the same major schema version as
+the Taskfile that includes it, and no newer
+[version](../taskfile-versions.md#included-taskfiles).
 
 ## Set the working directory {#directory-of-included-taskfile}
 

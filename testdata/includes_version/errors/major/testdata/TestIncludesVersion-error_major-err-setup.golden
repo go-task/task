@@ -1,0 +1,2 @@
+task: Invalid schema version in Taskfile "{{.TEST_DIR}}/testdata/includes_version/errors/major/inc/Taskfile.yml":
+Schema version (2.0.0) must be a v3 version no newer than the including Taskfile (3.0.0)

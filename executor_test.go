@@ -1385,3 +1385,24 @@ func TestAutomaticOverride(t *testing.T) {
 		WithTask("dev"),
 	)
 }
+
+func TestIncludesVersion(t *testing.T) {
+	t.Parallel()
+	const dir = "testdata/includes_version"
+	NewExecutorTest(t,
+		WithName("older"),
+		WithExecutorOptions(task.WithDir(dir+"/older"), task.WithSilent(true)),
+		WithTask("inc:hello"),
+	)
+	for _, name := range []string{"newer", "major"} {
+		NewExecutorTest(t,
+			WithName("error "+name),
+			WithExecutorOptions(task.WithDir(dir+"/errors/"+name)),
+			WithSetupError(),
+			WithFixtureTemplating(),
+			WithPostProcessFn(func(_ *testing.T, b []byte) []byte {
+				return bytes.ReplaceAll(b, []byte(`\`), []byte("/"))
+			}),
+		)
+	}
+}
