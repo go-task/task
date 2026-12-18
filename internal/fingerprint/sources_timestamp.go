@@ -85,7 +85,7 @@ func (checker *TimestampChecker) IsUpToDate(t *ast.Task) (bool, error) {
 	// Compare the time of the generates and sources. If the generates are old, the task will be executed.
 
 	// Get the max time of the generates.
-	generateMaxTime, err := getMaxTime(generates...)
+	generateMaxTime, err := getMaxTime(os.Stat, generates...)
 	if err != nil || generateMaxTime.IsZero() {
 		return false, nil
 	}
@@ -117,7 +117,7 @@ func (checker *TimestampChecker) Value(t *ast.Task) (any, error) {
 		return time.Now(), err
 	}
 
-	sourcesMaxTime, err := getMaxTime(sources...)
+	sourcesMaxTime, err := getMaxTime(statSource, sources...)
 	if err != nil {
 		return time.Now(), err
 	}
@@ -129,10 +129,27 @@ func (checker *TimestampChecker) Value(t *ast.Task) (any, error) {
 	return sourcesMaxTime, nil
 }
 
-func getMaxTime(files ...string) (time.Time, error) {
+// statSource uses the newer of the link and target so that both retargeting
+// a symlink and modifying its target invalidate the source timestamp.
+func statSource(path string) (os.FileInfo, error) {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return info, err
+	}
+	target, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if target.ModTime().After(info.ModTime()) {
+		return target, nil
+	}
+	return info, nil
+}
+
+func getMaxTime(stat func(string) (os.FileInfo, error), files ...string) (time.Time, error) {
 	var t time.Time
 	for _, f := range files {
-		info, err := os.Stat(f)
+		info, err := stat(f)
 		if err != nil {
 			return time.Time{}, err
 		}
@@ -152,7 +169,7 @@ func maxTime(a, b time.Time) time.Time {
 // This function is lazy, as it stops when it finds a file newer than the given time.
 func anyFileNewerThan(files []string, givenTime time.Time) (bool, error) {
 	for _, f := range files {
-		info, err := os.Stat(f)
+		info, err := statSource(f)
 		if err != nil {
 			return false, err
 		}
