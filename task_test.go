@@ -3694,3 +3694,44 @@ func enableExperimentForTest(t *testing.T, e *experiments.Experiment, val int) {
 	}
 	t.Cleanup(func() { *e = prev })
 }
+
+func TestDependencyConditions(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(`version: '3'
+tasks:
+  default:
+    env:
+      TASK_TEST_DEP_ENABLED: run
+    deps:
+      - task: skipped
+        if: 'test "$TASK_TEST_DEP_ENABLED" = skip'
+      - for: [run, skip]
+        task: '{{.ITEM}}'
+        if: 'test "$TASK_TEST_DEP_ENABLED" = "{{.ITEM}}"'
+      - task: optional
+        ignore_error: true
+    cmds: [echo done > done]
+  skipped:
+    cmds: [echo skipped > skipped]
+  run:
+    cmds: [echo run > run]
+  skip:
+    cmds: [echo skip > skip]
+  optional:
+    cmds: [echo optional > optional, exit 3]
+  invalid:
+    deps:
+      - task: missing
+        ignore_error: true
+`), 0o600))
+	e := task.NewExecutor(task.WithDir(dir), task.WithStdout(io.Discard), task.WithStderr(io.Discard))
+	require.NoError(t, e.Setup())
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "default"}))
+	for _, name := range []string{"run", "optional", "done"} {
+		assert.FileExists(t, filepath.Join(dir, name))
+	}
+	assert.NoFileExists(t, filepath.Join(dir, "skipped"))
+	assert.NoFileExists(t, filepath.Join(dir, "skip"))
+	require.ErrorContains(t, e.Run(t.Context(), &task.Call{Task: "invalid"}), "missing")
+}

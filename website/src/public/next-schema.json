@@ -575,6 +575,14 @@
           "description": "Values passed to the task called",
           "$ref": "#/definitions/vars"
         },
+        "if": {
+          "description": "Skip this dependency if the shell command exits with a non-zero status.",
+          "type": "string"
+        },
+        "ignore_error": {
+          "description": "Continue if this dependency fails with a non-zero exit status or times out.",
+          "type": "boolean"
+        },
         "timeout": {
           "description": "Maximum duration the command is allowed to run before being terminated. Supports Go duration syntax (e.g., '5m', '30s', '1h').",
           "type": "string"
