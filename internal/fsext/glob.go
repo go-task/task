@@ -34,8 +34,8 @@ func FastRecursiveGlob(pattern string) ([]string, bool, error) {
 		return nil, false, nil
 	}
 	suffixParts := strings.Split(suffix, separator)
-	for _, part := range suffixParts {
-		if part == "" || strings.ContainsAny(part, "{}") {
+	for i, part := range suffixParts {
+		if part == "" || strings.ContainsAny(part, "{}") || part == "**" && i < len(suffixParts)-1 {
 			return nil, false, nil
 		}
 	}
@@ -110,10 +110,25 @@ func walkRecursiveGlob(root, dir string, suffixParts []string, visited map[strin
 
 // matchesSuffix reports whether the path below root matches the suffix of a
 // "**" pattern: the globstar consumes any number of directories, so the
-// suffix parts only need to match the deepest path parts.
+// suffix parts only need to match the deepest path parts. A trailing "**"
+// matches every file below a directory that matches the rest of the suffix.
 func matchesSuffix(root, path string, suffixParts []string) bool {
 	relative := strings.TrimPrefix(filepath.ToSlash(path), filepath.ToSlash(root)+"/")
 	parts := strings.Split(relative, "/")
+	last := len(suffixParts) - 1
+	if suffixParts[last] != "**" {
+		return matchesDeepest(parts, suffixParts)
+	}
+	for i := range len(parts) {
+		if matchesDeepest(parts[:i], suffixParts[:last]) {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesDeepest reports whether the deepest path parts match suffixParts.
+func matchesDeepest(parts, suffixParts []string) bool {
 	if len(parts) < len(suffixParts) {
 		return false
 	}
