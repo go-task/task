@@ -664,6 +664,7 @@ func TestStatusTimestamp(t *testing.T) { // nolint:paralleltest // cannot run in
 // --list --json must check sources against the Taskfile's directory (and a
 // task's own dir), not the directory Task was started from. Tests run from
 // the repository root, so this is the "task -d <dir> --list --json" case.
+// Templated sources and generates must be expanded there too.
 func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest // cannot run in parallel
 	const dir = "testdata/list_json_dir"
 
@@ -683,7 +684,7 @@ func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest /
 		task.WithTempDir(tempDir),
 	)
 	require.NoError(t, e.Setup())
-	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}))
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}, &task.Call{Task: "templated"}))
 	buff.Reset()
 
 	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true, FormatTaskListAsJSON: true})
@@ -696,7 +697,7 @@ func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest /
 		} `json:"tasks"`
 	}
 	require.NoError(t, json.Unmarshal(buff.Bytes(), &output))
-	require.Len(t, output.Tasks, 2)
+	require.Len(t, output.Tasks, 3)
 	for _, task := range output.Tasks {
 		require.NotNil(t, task.UpToDate, task.Name)
 		assert.True(t, *task.UpToDate, "%s should be up to date", task.Name)
