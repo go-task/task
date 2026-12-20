@@ -324,6 +324,7 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 					}
 					newDep := dep.DeepCopy()
 					newDep.Task = templater.ReplaceWithExtra(dep.Task, cache, extra)
+					newDep.If = templater.ReplaceWithExtra(dep.If, cache, extra)
 					newDep.Vars = templater.ReplaceVarsWithExtra(dep.Vars, cache, extra)
 					new.Deps = append(new.Deps, newDep)
 				}
@@ -331,6 +332,7 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 			}
 			newDep := dep.DeepCopy()
 			newDep.Task = templater.Replace(dep.Task, cache)
+			newDep.If = templater.Replace(dep.If, cache)
 			newDep.Vars = templater.ReplaceVars(dep.Vars, cache)
 			new.Deps = append(new.Deps, newDep)
 		}
