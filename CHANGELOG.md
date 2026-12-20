@@ -17,6 +17,9 @@
   their value was overridden on the command line (e.g.
   `task deploy API_TOKEN=...`) or by a task call's `vars` (#3154, #3155 by
   @vmaerten).
+- Fixed `if` and `ignore_error` being silently ignored on `deps`: a dependency
+  can now be skipped by a condition or allowed to fail without stopping its
+  parent task (#3146, #3156 by @vmaerten).
 
 ## v3.55.0 - 2026-12-01
 
