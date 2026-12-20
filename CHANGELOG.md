@@ -20,6 +20,8 @@
 - Fixed `if` and `ignore_error` being silently ignored on `deps`: a dependency
   can now be skipped by a condition or allowed to fail without stopping its
   parent task (#3146, #3156 by @vmaerten).
+- Fixed `if` being silently ignored on deferred commands: a `defer:` now runs
+  only when its condition passes (#3136, #3157 by @vmaerten).
 
 ## v3.55.0 - 2026-12-01
 
