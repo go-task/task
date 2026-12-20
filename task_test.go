@@ -723,6 +723,24 @@ func TestListWithUnexpandableDir(t *testing.T) {
 	assert.Contains(t, buff.String(), "* odd:")
 }
 
+// Dynamic variables are not evaluated when listing, so the ref fails there: it
+// must not fail the list, nor blank the fields templated after it.
+func TestListWithGlobRefToDynamicVar(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/list_glob_ref"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+	)
+	require.NoError(t, e.Setup())
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true})
+	require.NoError(t, err)
+	assert.Contains(t, buff.String(), "default has sources from a dynamic variable")
+}
+
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: checksum, deleting a generated file should cause the task to re-run,
 // not be skipped because the checksum file still matches.
