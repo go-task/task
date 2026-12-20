@@ -69,11 +69,7 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		dir = filepathext.SmartJoin(e.Dir, dir)
 	}
 
-	sources, err := refs.ResolveGlobs(origTask.Sources, cache, false)
-	if err != nil {
-		return nil, err
-	}
-	generates, err := refs.ResolveGlobs(origTask.Generates, cache, false)
+	sources, generates, err := resolveGlobs(origTask, cache, false)
 	if err != nil {
 		return nil, err
 	}
@@ -146,13 +142,9 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 		}
 	}
 
-	sources, err := refs.ResolveGlobs(origTask.Sources, cache, evaluateShVars)
+	sources, generates, err := resolveGlobs(origTask, cache, evaluateShVars)
 	if err != nil {
-		return nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
-	}
-	generates, err := refs.ResolveGlobs(origTask.Generates, cache, evaluateShVars)
-	if err != nil {
-		return nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+		return nil, err
 	}
 
 	gitignore := e.shouldTaskUseGitignore(origTask)
@@ -510,6 +502,16 @@ func resolveMatrixRefs(matrix *ast.Matrix, cache *templater.Cache) (*ast.Matrix,
 		}
 	}
 	return resolved, nil
+}
+
+func resolveGlobs(origTask *ast.Task, cache *templater.Cache, strict bool) (sources, generates []*ast.Glob, err error) {
+	if sources, err = refs.ResolveGlobs(origTask.Sources, cache, strict); err != nil {
+		return nil, nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+	if generates, err = refs.ResolveGlobs(origTask.Generates, cache, strict); err != nil {
+		return nil, nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+	return sources, generates, nil
 }
 
 // product generates the cartesian product of the input map of slices.

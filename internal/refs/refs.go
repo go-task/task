@@ -64,9 +64,7 @@ func ResolveEnum(v *ast.VarsWithValidation, vars *ast.Vars) *ast.VarsWithValidat
 }
 
 // ResolveGlobs templates globs and expands each ref into the globs of its list.
-// Unless strict, a ref that does not resolve to a list of strings is dropped:
-// before dynamic variables are evaluated, a ref to one is an empty string.
-// Errors templating plain globs are left in the cache, as with templater.Replace.
+// Unless strict, a ref that fails is dropped: dynamic variables may be unevaluated.
 func ResolveGlobs(globs []*ast.Glob, cache *templater.Cache, strict bool) ([]*ast.Glob, error) {
 	if cache.Err() != nil || len(globs) == 0 {
 		return nil, nil
