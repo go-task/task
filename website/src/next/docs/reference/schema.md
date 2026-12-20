@@ -895,6 +895,19 @@ tasks:
             CLEANUP_MODE: full
 ```
 
+An `if` next to a deferred command is evaluated when the command is about to
+run, so it can read [`EXIT_CODE`](./templating.md#exit-code):
+
+```yaml
+tasks:
+  with-cleanup:
+    cmds:
+      - defer: docker rm -f my-container
+        if: '[ "{{.CI}}" != "true" ]'
+      - defer: echo "Task failed with code {{.EXIT_CODE}}"
+        if: '[ -n "{{.EXIT_CODE}}" ]'
+```
+
 ### For Loops
 
 #### Loop Over List
