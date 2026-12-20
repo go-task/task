@@ -526,7 +526,21 @@ tasks:
           TEST_TYPE: '{{.ITEM}}'
     cmds:
       - echo "All tests completed"
+
+  # Conditional and best-effort dependencies
+  release:
+    deps:
+      - task: docs
+        if: test -d docs
+      - task: notify
+        ignore_error: true
+    cmds:
+      - ./release.sh
 ```
+
+`if` is a shell command to evaluate: if its exit code is non-zero, the
+dependency is skipped. `ignore_error` prevents the dependency from failing the
+parent task when it exits with a non-zero status code.
 
 #### `desc`
 
