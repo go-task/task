@@ -13,6 +13,10 @@
 - Fixed parallel dependencies reporting only the first failure: when several
   dependencies fail, Task now reports all of them, in the order they are
   declared (#3050, #3074 by @intertermux-code).
+- Fixed variables declared with `secret: true` being printed in plain text when
+  their value was overridden on the command line (e.g.
+  `task deploy API_TOKEN=...`) or by a task call's `vars` (#3154, #3155 by
+  @vmaerten).
 
 ## v3.55.0 - 2026-12-01
 
