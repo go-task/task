@@ -325,19 +325,7 @@ func (e *Executor) runDeps(ctx context.Context, t *ast.Task) error {
 	errs := make([]error, len(t.Deps))
 	for i, d := range t.Deps {
 		g.Go(func() error {
-			depCtx := ctx
-			var timeout *errors.TaskTimeoutError
-			if d.Timeout > 0 {
-				timeout = &errors.TaskTimeoutError{TaskName: d.Task, Timeout: d.Timeout}
-				var cancel context.CancelFunc
-				depCtx, cancel = context.WithTimeoutCause(ctx, d.Timeout, timeout)
-				defer cancel()
-			}
-
-			err := e.RunTask(depCtx, &Call{Task: d.Task, Vars: d.Vars, Silent: d.Silent, Indirect: true})
-			if err != nil && timedOut(depCtx, timeout) {
-				err = timeout
-			}
+			err := e.runDep(ctx, t, d)
 			if !failfast && err != nil {
 				errs[i] = err
 			}
@@ -352,6 +340,42 @@ func (e *Executor) runDeps(ctx context.Context, t *ast.Task) error {
 		return errors.Join(errs...)
 	}
 	return nil
+}
+
+func (e *Executor) runDep(ctx context.Context, t *ast.Task, d *ast.Dep) error {
+	// In place before the if condition, which would otherwise run unbounded.
+	var timeout *errors.TaskTimeoutError
+	if d.Timeout > 0 {
+		timeout = &errors.TaskTimeoutError{TaskName: d.Task, Timeout: d.Timeout}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeoutCause(ctx, d.Timeout, timeout)
+		defer cancel()
+	}
+
+	if strings.TrimSpace(d.If) != "" {
+		if err := execext.RunCommand(ctx, &execext.RunCommandOptions{
+			Command:   d.If,
+			Dir:       t.Dir,
+			Env:       env.Get(t),
+			Coreutils: e.coreutils,
+		}); err != nil {
+			if timedOut(ctx, timeout) {
+				return timeout
+			}
+			e.Logger.VerboseOutf(logger.Yellow, "task: [%s] if condition not met - dependency %q skipped\n", t.Name(), d.Task)
+			return nil
+		}
+	}
+
+	err := e.RunTask(ctx, &Call{Task: d.Task, Vars: d.Vars, Silent: d.Silent, Indirect: true})
+	if err != nil && timedOut(ctx, timeout) {
+		err = timeout
+	}
+	if d.IgnoreError && isCommandFailure(err) {
+		e.Logger.VerboseErrf(logger.Yellow, "task: [%s] dependency error ignored: %v\n", t.Name(), err)
+		return nil
+	}
+	return err
 }
 
 func (e *Executor) runDeferred(t *ast.Task, call *Call, i int, vars *ast.Vars, deferredExitCode *uint8) {

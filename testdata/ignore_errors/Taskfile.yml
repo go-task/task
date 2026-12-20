@@ -38,3 +38,33 @@ tasks:
       - cmd: sleep 10
         timeout: 200ms
       - echo "reached the end"
+
+  dep-should-pass:
+    deps:
+      - task: cmd-should-fail
+        ignore_error: true
+    cmds:
+      - echo "reached the end"
+
+  dep-should-fail:
+    deps:
+      - task: cmd-should-fail
+    cmds:
+      - echo "reached the end"
+
+  dep-missing-task-should-fail:
+    deps:
+      - task: missing
+        ignore_error: true
+
+  dep-timeout-should-pass:
+    deps:
+      - task: sleep
+        timeout: 200ms
+        ignore_error: true
+    cmds:
+      - echo "reached the end"
+
+  sleep:
+    cmds:
+      - sleep 10

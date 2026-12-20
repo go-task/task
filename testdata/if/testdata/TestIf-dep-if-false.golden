@@ -1,0 +1,5 @@
+task: "dep-if-false" started
+task: [dep-if-false] if condition not met - dependency "subtask" skipped
+task: [dep-if-false] echo "parent ran"
+parent ran
+task: "dep-if-false" finished

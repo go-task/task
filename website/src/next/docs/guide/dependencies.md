@@ -113,6 +113,29 @@ The same `task`, `vars`, and `silent` fields work in `deps`. Use
 without turning them into strings. To call a task for each value in a list, see
 [Looping over tasks](./loops.md#looping-over-tasks).
 
+## Skip or tolerate a dependency
+
+Task calls in `deps` also accept `if` and `ignore_error`, as they do in `cmds`:
+
+```yaml
+version: '3'
+
+tasks:
+  release:
+    deps:
+      - task: docs
+        if: test -d docs
+      - task: notify
+        ignore_error: true
+    cmds:
+      - ./release.sh
+```
+
+`task release` skips `docs` when the `if` command exits with a non-zero code,
+and still runs `./release.sh` if `notify` fails. The `if` command runs in the
+directory and environment of the parent task. `ignore_error` only tolerates a
+failed command or a timeout: calling a task that does not exist still fails.
+
 ## Control parallel work
 
 Dependencies run concurrently by default. To run tasks from the command line in
