@@ -685,14 +685,29 @@
       ]
     },
     "glob_obj": {
-      "type": "object",
-      "properties": {
-        "exclude": {
-          "description": "File or glob pattern to exclude from the list",
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exclude": {
+              "description": "File or glob pattern to exclude from the list",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "description": "Reference to a list variable whose items take the place of this entry, as globs to include",
+              "type": "string"
+            }
+          },
+          "required": ["ref"],
+          "additionalProperties": false
         }
-      },
-      "additionalProperties": false
+      ]
     },
     "run": {
       "type": "string",
