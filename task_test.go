@@ -1200,6 +1200,9 @@ func TestTaskIgnoreErrors(t *testing.T) {
 	require.Error(t, e.Run(t.Context(), &task.Call{Task: "task-should-fail"}))
 	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "cmd-should-pass"}))
 	require.Error(t, e.Run(t.Context(), &task.Call{Task: "cmd-should-fail"}))
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "dep-should-pass"}))
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "dep-should-fail"}))
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "dep-missing-task-should-fail"}))
 }
 
 func TestIgnoreErrorsOnTimeout(t *testing.T) {
@@ -1213,6 +1216,7 @@ func TestIgnoreErrorsOnTimeout(t *testing.T) {
 	}{
 		{name: "ignored at task level", task: "task-timeout-should-pass"},
 		{name: "ignored at command level", task: "cmd-timeout-should-pass"},
+		{name: "ignored on dependency", task: "dep-timeout-should-pass"},
 		{name: "not ignored", task: "cmd-timeout-should-fail", expectError: true},
 	}
 

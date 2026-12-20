@@ -94,4 +94,5 @@ tasks:
 Without `ignore_error`, the `echo` command would not run.
 
 You can also set `ignore_error` on a task to apply it to that task's commands.
-The setting does not propagate to other tasks called through `cmds` or `deps`.
+The setting does not propagate to other tasks called through `cmds` or `deps`;
+set `ignore_error` on the task call or the dependency instead.

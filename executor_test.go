@@ -1314,6 +1314,11 @@ func TestIf(t *testing.T) {
 		// Task-level if with dynamic variable
 		{name: "task-if-dynamic-true", task: "task-if-dynamic-true"},
 		{name: "task-if-dynamic-false", task: "task-if-dynamic-false", verbose: true},
+
+		// Dependency with if
+		{name: "dep-if-true", task: "dep-if-true"},
+		{name: "dep-if-false", task: "dep-if-false", verbose: true},
+		{name: "dep-if-in-for", task: "dep-if-in-for"},
 	}
 
 	for _, test := range tests {
