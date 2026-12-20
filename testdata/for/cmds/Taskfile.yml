@@ -4,7 +4,9 @@ vars:
   OS_VAR: ["windows", "linux", "darwin"]
   ARCH_VAR: ["amd64", "arm64"]
   NOT_A_LIST: "not a list"
-  TXT_FILES: ["foo.txt", "bar.txt"]
+  BAR_FILE: bar.txt
+  # Items are templated when the variable is resolved, not again by the ref
+  TXT_FILES: ["foo.txt", "{{.BAR_FILE}}"]
   OS_CSV: "windows,linux,darwin"
 
 tasks:
