@@ -22,6 +22,9 @@
   parent task (#3146, #3156 by @vmaerten).
 - Fixed `if` being silently ignored on deferred commands: a `defer:` now runs
   only when its condition passes (#3136, #3157 by @vmaerten).
+- Fixed tasks with `sources` or `generates` failing with `reached EOF without
+  closing quote` when the Taskfile's directory path contains an apostrophe
+  (#2874, #3121 by @111hell).
 
 ## v3.55.0 - 2026-12-01
 
