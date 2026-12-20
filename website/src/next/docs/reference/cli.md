@@ -513,3 +513,6 @@ When using `--json` with `--list` or `--list-all`:
   "location": "/path/to/Taskfile.yml"
 }
 ```
+
+For tasks with custom `status` commands, the listing omits `up_to_date`.
+Use `task --status <task>` to run those checks in the task's environment.
