@@ -39,3 +39,11 @@ tasks:
   slow-cleanup:
     cmds:
       - sleep 1 && echo 'cleanup completed'
+
+  parent-with-if:
+    cmds:
+      - defer: echo 'skipped cleanup'
+        if: 'false'
+      - defer: echo 'kept cleanup'
+        if: 'true'
+      - echo 'parent ran'

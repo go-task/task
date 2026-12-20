@@ -459,6 +459,10 @@
           "description": "Name of the command to defer",
           "type": "string"
         },
+        "if": {
+          "description": "A shell command to evaluate when the deferred command runs. If the exit code is non-zero, the command is skipped.",
+          "type": "string"
+        },
         "silent": {
           "description": "Hides task name and command from output. The command's output will still be redirected to `STDOUT` and `STDERR`.",
           "type": "boolean"
