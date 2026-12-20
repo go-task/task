@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 🚀 Features
+
+- Added `ref` to `sources` and `generates`: an entry like `- ref: .GO_SOURCES`
+  inserts the globs of a list variable, so tasks can share them or build them
+  from a command's output
+  ([docs](https://taskfile.dev/docs/guide/up-to-date)) (#1018, #2483, #3158 by
+  @vmaerten).
+
 ### 🐛 Fixes
 
 - Fixed `status` commands ignoring the `set` and `shopt` options, so a
