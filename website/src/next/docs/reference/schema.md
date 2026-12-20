@@ -636,7 +636,8 @@ tasks:
       - go build ./...
 ```
 
-An entry can also expand a list variable into globs with `ref`:
+With `ref`, the items of a list variable take the place of the entry, as globs
+to include:
 
 ```yaml
 vars:

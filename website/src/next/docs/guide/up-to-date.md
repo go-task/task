@@ -67,8 +67,8 @@ narrows. Here, test files are excluded because this task builds the application;
 a test task should track them.
 
 To share globs between tasks, declare them once as a list variable and insert it
-with `ref`. Its items take the place of the entry, so a later `exclude` still
-applies to them. `generates` accepts `ref` too.
+with `ref`. Its items take the place of the entry, as globs to include: to leave
+files out, add an `exclude` after it. `generates` accepts `ref` too.
 
 ```yaml
 vars:
@@ -84,6 +84,20 @@ tasks:
     sources:
       - ref: .GO_SOURCES
       - testdata/**/*
+```
+
+`ref` takes a list, not a string. To build one from a command, split its output,
+or decode it with `fromJson` when it prints a JSON array:
+
+```yaml
+vars:
+  CHANGED:
+    sh: git diff --name-only main
+
+tasks:
+  lint:
+    sources:
+      - ref: splitList "\n" .CHANGED
 ```
 
 Set `use_gitignore: true` at the root of the Taskfile to filter glob matches
