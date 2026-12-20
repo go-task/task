@@ -18,6 +18,8 @@
 - Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks when
   Task was not run from the Taskfile's directory, e.g. with `--dir`
   (#3110, #3112 by @r0c0y).
+- Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks whose
+  `sources` or `generates` use variables (#3158 by @vmaerten).
 - Fixed parallel dependencies reporting only the first failure: when several
   dependencies fail, Task now reports all of them, in the order they are
   declared (#3050, #3074 by @intertermux-code).
