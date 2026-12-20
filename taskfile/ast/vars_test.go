@@ -53,3 +53,21 @@ func TestVars_ToCacheMap(t *testing.T) {
 		assert.Equal(t, map[string]any{"STATIC": "ok"}, m)
 	})
 }
+
+func TestVars_MergeKeepsSecret(t *testing.T) {
+	t.Parallel()
+
+	vars := NewVars(
+		&VarElement{Key: "TOKEN", Value: Var{Value: "placeholder", Secret: true}},
+		&VarElement{Key: "NAME", Value: Var{Value: "app"}},
+	)
+	vars.Merge(NewVars(
+		&VarElement{Key: "TOKEN", Value: Var{Value: "real-token"}},
+		&VarElement{Key: "NAME", Value: Var{Value: "other"}},
+	), nil)
+
+	token, _ := vars.Get("TOKEN")
+	assert.Equal(t, Var{Value: "real-token", Secret: true}, token)
+	name, _ := vars.Get("NAME")
+	assert.Equal(t, Var{Value: "other"}, name)
+}

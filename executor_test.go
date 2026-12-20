@@ -344,6 +344,14 @@ func TestSecretVars(t *testing.T) {
 		),
 		WithTask("test-secret-key-order"),
 	)
+	NewExecutorTest(t,
+		WithName("secret var overridden by call var stays masked"),
+		WithExecutorOptions(
+			task.WithDir("testdata/secrets"),
+		),
+		WithTask("test-multiple-secrets"),
+		WithVar("API_KEY", "overridden-api-key"),
+	)
 }
 
 func TestInteractiveEnumRef(t *testing.T) {
