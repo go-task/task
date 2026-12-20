@@ -69,6 +69,15 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		dir = filepathext.SmartJoin(e.Dir, dir)
 	}
 
+	sources, err := refs.ResolveGlobs(origTask.Sources, cache, false)
+	if err != nil {
+		return nil, err
+	}
+	generates, err := refs.ResolveGlobs(origTask.Generates, cache, false)
+	if err != nil {
+		return nil, err
+	}
+
 	return &ast.Task{
 		Task:                 origTask.Task,
 		Label:                templater.Replace(origTask.Label, cache),
@@ -76,8 +85,8 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		Prompt:               templater.Replace(origTask.Prompt, cache),
 		Summary:              templater.Replace(origTask.Summary, cache),
 		Aliases:              origTask.Aliases,
-		Sources:              templater.ReplaceGlobs(origTask.Sources, cache),
-		Generates:            templater.ReplaceGlobs(origTask.Generates, cache),
+		Sources:              sources,
+		Generates:            generates,
 		Dir:                  dir,
 		Set:                  origTask.Set,
 		Shopt:                origTask.Shopt,
@@ -137,6 +146,15 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 		}
 	}
 
+	sources, err := refs.ResolveGlobs(origTask.Sources, cache, evaluateShVars)
+	if err != nil {
+		return nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+	generates, err := refs.ResolveGlobs(origTask.Generates, cache, evaluateShVars)
+	if err != nil {
+		return nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+
 	gitignore := e.shouldTaskUseGitignore(origTask)
 
 	new := ast.Task{
@@ -146,8 +164,8 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 		Prompt:               templater.Replace(origTask.Prompt, cache),
 		Summary:              templater.Replace(origTask.Summary, cache),
 		Aliases:              origTask.Aliases,
-		Sources:              templater.ReplaceGlobs(origTask.Sources, cache),
-		Generates:            templater.ReplaceGlobs(origTask.Generates, cache),
+		Sources:              sources,
+		Generates:            generates,
 		Dir:                  templater.Replace(origTask.Dir, cache),
 		Set:                  origTask.Set,
 		Shopt:                origTask.Shopt,

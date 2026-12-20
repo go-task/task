@@ -66,6 +66,26 @@ Patterns are evaluated in order. Put each `exclude` after the positive glob it
 narrows. Here, test files are excluded because this task builds the application;
 a test task should track them.
 
+To share globs between tasks, declare them once as a list variable and insert it
+with `ref`. Its items take the place of the entry, so a later `exclude` still
+applies to them. `generates` accepts `ref` too.
+
+```yaml
+vars:
+  GO_SOURCES: ['**/*.go', go.mod, go.sum]
+
+tasks:
+  build:
+    sources:
+      - ref: .GO_SOURCES
+      - exclude: '**/*_test.go'
+
+  test:
+    sources:
+      - ref: .GO_SOURCES
+      - testdata/**/*
+```
+
 Set `use_gitignore: true` at the root of the Taskfile to filter glob matches
 using `.gitignore` rules. A task can override that setting. Keep it disabled for
 tasks that need to track ignored files as inputs.

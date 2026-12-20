@@ -4,6 +4,7 @@ vars:
   OS_VAR: ["windows", "linux", "darwin"]
   ARCH_VAR: ["amd64", "arm64"]
   NOT_A_LIST: "not a list"
+  TXT_FILES: ["foo.txt", "bar.txt"]
   OS_CSV: "windows,linux,darwin"
 
 tasks:
@@ -68,6 +69,22 @@ tasks:
       - for: sources
         cmd: cat "{{.ITEM}}"
 
+  # Loop over the task's sources taken from a list variable, then excluded
+  loop-sources-ref:
+    sources:
+      - ref: .TXT_FILES
+      - exclude: foo.txt
+    cmds:
+      - for: sources
+        cmd: cat "{{.ITEM}}"
+
+  loop-sources-ref-error:
+    sources:
+      - ref: .NOT_A_LIST
+    cmds:
+      - for: sources
+        cmd: cat "{{.ITEM}}"
+
   # Loop over the task's generates
   loop-generates:
     generates:
@@ -81,6 +98,14 @@ tasks:
   loop-generates-glob:
     generates:
       - "*.txt"
+    cmds:
+      - for: generates
+        cmd: cat "{{.ITEM}}"
+
+  # Loop over the task's generates taken from a list variable
+  loop-generates-ref:
+    generates:
+      - ref: .TXT_FILES
     cmds:
       - for: generates
         cmd: cat "{{.ITEM}}"

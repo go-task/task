@@ -636,6 +636,19 @@ tasks:
       - go build ./...
 ```
 
+An entry can also expand a list variable into globs with `ref`:
+
+```yaml
+vars:
+  GO_SOURCES: ['**/*.go', go.mod, go.sum]
+
+tasks:
+  build:
+    sources:
+      - ref: .GO_SOURCES
+      - exclude: '**/*_test.go'
+```
+
 #### `generates`
 
 - **Type**: `[]string` or `[]Glob`
