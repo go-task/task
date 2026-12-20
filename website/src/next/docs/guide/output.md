@@ -79,6 +79,52 @@ tasks:
 
 The output uses `[check-api]` and `[check-worker]` prefixes.
 
+### Set the output mode for one task
+
+Set `output` on a task to use a different mode for that task and the tasks it
+runs, such as its `deps` and `task` calls. The rest of the Taskfile keeps the
+root-level mode:
+
+```yaml
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - echo 'Starting'
+      - task: build-all
+
+  build-all:
+    output: prefixed
+    deps: [build-api, build-web]
+
+  build-api:
+    cmds:
+      - echo 'API built'
+
+  build-web:
+    cmds:
+      - echo 'Web built'
+```
+
+Run `task --silent`. Only the output of `build-all` and the tasks it runs is
+prefixed:
+
+```text
+Starting
+[build-api] API built
+[build-web] Web built
+```
+
+The prefixed lines may appear in either order because the dependencies run
+concurrently. A task that sets its own `output` uses that instead. When more
+than one level sets a mode, Task uses the first one it finds in this order:
+
+1. The `--output` flag
+2. The task's own `output`
+3. The `output` of the task that called it
+4. The root-level `output`
+
 ### Group command output
 
 Set `output: group` to buffer each command's stdout and stderr until that
