@@ -28,8 +28,8 @@ func (g *Glob) UnmarshalYAML(node *yaml.Node) error {
 		if err := node.Decode(&glob); err != nil {
 			return errors.NewTaskfileDecodeError(err, node)
 		}
-		if (glob.Exclude == "") == (glob.Ref == "") {
-			return errors.NewTaskfileDecodeError(nil, node).WithMessage("a glob must set exactly one of exclude or ref")
+		if glob.Exclude != "" && glob.Ref != "" {
+			return errors.NewTaskfileDecodeError(nil, node).WithMessage("a glob cannot set both exclude and ref")
 		}
 		if glob.Ref != "" {
 			g.Ref = glob.Ref

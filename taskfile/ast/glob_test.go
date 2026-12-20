@@ -17,7 +17,5 @@ func TestGlobParse(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal([]byte(`ref: .FILES`), &glob))
 	assert.Equal(t, ast.Glob{Ref: ".FILES"}, glob)
 
-	for _, content := range []string{`{ref: .FILES, exclude: foo.txt}`, `{}`} {
-		assert.Error(t, yaml.Unmarshal([]byte(content), &ast.Glob{}), content)
-	}
+	assert.Error(t, yaml.Unmarshal([]byte(`{ref: .FILES, exclude: foo.txt}`), &ast.Glob{}))
 }
