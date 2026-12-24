@@ -1,0 +1,10 @@
+version: '3'
+
+tasks:
+  default:
+    vars:
+      NUMBER: 1
+    cmds:
+      - for:
+          var: NUMBER
+        cmd: echo {{.ITEM}}
