@@ -1,0 +1,20 @@
+version: '3'
+
+method: none
+set: [pipefail]
+shopt: [nullglob]
+
+tasks:
+  pipe:
+    cmds:
+      - false | true
+
+  glob:
+    cmds:
+      - echo "glob:" no-match-*.none
+
+  build:
+    sources:
+      - Taskfile.yml
+    cmds:
+      - echo built
