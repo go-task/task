@@ -304,6 +304,14 @@ func decodeTaskfile(b []byte, location string, tf *ast.Taskfile, target yaml.Unm
 
 	// Set the taskfile/task's locations
 	tf.Location = location
+	// Keep each global variable's defining Taskfile even after nested includes
+	// have merged all variables into the root Taskfile.
+	for _, vars := range []*ast.Vars{tf.Vars, tf.Env} {
+		for key, value := range vars.All() {
+			value.SourceTaskfile = location
+			vars.Set(key, value)
+		}
+	}
 	for task := range tf.Tasks.Values(nil) {
 		// If the task is not defined, create a new one
 		if task == nil {
