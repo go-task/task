@@ -186,26 +186,69 @@ func (vs *Vars) UnmarshalYAML(node *yaml.Node) error {
 		*vs = *NewVars()
 	}
 	vs.om = orderedmap.NewOrderedMap[string, Var]()
-	switch node.Kind {
-	case yaml.MappingNode:
-		// NOTE: orderedmap does not have an unmarshaler, so we have to decode
-		// the map manually. We increment over 2 values at a time and assign
-		// them as a key-value pair.
-		for i := 0; i < len(node.Content); i += 2 {
-			keyNode := node.Content[i]
-			valueNode := node.Content[i+1]
 
-			// Decode the value node into a Task struct
-			var v Var
-			if err := valueNode.Decode(&v); err != nil {
-				return errors.NewTaskfileDecodeError(err, node)
-			}
-
-			// Add the task to the ordered map
-			vs.Set(keyNode.Value, v)
-		}
-		return nil
+	if node.Kind != yaml.MappingNode {
+		return errors.NewTaskfileDecodeError(nil, node).WithTypeMessage("vars")
 	}
 
-	return errors.NewTaskfileDecodeError(nil, node).WithTypeMessage("vars")
+	// YAML merge keys supply defaults; explicitly declared keys always take
+	// precedence, even if they appear before the merge key in the YAML file.
+	for i := 0; i < len(node.Content); i += 2 {
+		keyNode := node.Content[i]
+		if keyNode.Tag != "!!merge" {
+			continue
+		}
+		valueNode := node.Content[i+1]
+		target := valueNode
+		if target.Kind == yaml.AliasNode && target.Alias != nil {
+			target = target.Alias
+		}
+
+		// A merge value is either one mapping (possibly aliased) or a list of
+		// mappings. The earlier map in a list takes precedence over later ones.
+		var sources []*yaml.Node
+		switch target.Kind {
+		case yaml.MappingNode:
+			sources = []*yaml.Node{valueNode}
+		case yaml.SequenceNode:
+			sources = target.Content
+		default:
+			return errors.NewTaskfileDecodeError(nil, valueNode).WithMessage("a YAML merge value must be a mapping or a sequence of mappings")
+		}
+		for _, source := range sources {
+			resolved := source
+			if resolved.Kind == yaml.AliasNode && resolved.Alias != nil {
+				resolved = resolved.Alias
+			}
+			if resolved.Kind != yaml.MappingNode {
+				return errors.NewTaskfileDecodeError(nil, source).WithMessage("a YAML merge value must contain only mappings")
+			}
+			var inherited Vars
+			if err := source.Decode(&inherited); err != nil {
+				return errors.NewTaskfileDecodeError(err, source)
+			}
+			for name, value := range inherited.All() {
+				if _, ok := vs.Get(name); !ok {
+					vs.Set(name, value)
+				}
+			}
+		}
+	}
+
+	// Decode explicit variables in source order. This keeps the documented
+	// evaluation order for declarations within one vars block.
+	for i := 0; i < len(node.Content); i += 2 {
+		keyNode := node.Content[i]
+		if keyNode.Tag == "!!merge" {
+			continue
+		}
+		valueNode := node.Content[i+1]
+
+		var v Var
+		if err := valueNode.Decode(&v); err != nil {
+			return errors.NewTaskfileDecodeError(err, node)
+		}
+		vs.Set(keyNode.Value, v)
+	}
+	return nil
 }
