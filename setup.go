@@ -25,6 +25,7 @@ import (
 
 func (e *Executor) Setup() error {
 	e.setupLogger()
+	e.setupTracer()
 	automaticOverride := discoversTaskfile(e.Entrypoint)
 	node, err := e.getRootNode()
 	if err != nil {
