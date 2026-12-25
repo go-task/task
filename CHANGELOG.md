@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 🚀 Features
+
+- Added `ref` to `sources` and `generates`: an entry like `- ref: .GO_SOURCES`
+  inserts the globs of a list variable, so tasks can share them or build them
+  from a command's output
+  ([docs](https://taskfile.dev/docs/guide/up-to-date)) (#1018, #2483, #3158 by
+  @vmaerten).
+
 ### 🐛 Fixes
 
 - Fixed `status` commands ignoring the `set` and `shopt` options, so a
@@ -10,6 +18,8 @@
 - Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks when
   Task was not run from the Taskfile's directory, e.g. with `--dir`
   (#3110, #3112 by @r0c0y).
+- Fixed `--list --json` reporting `up_to_date: false` for up-to-date tasks whose
+  `sources` or `generates` use variables (#3158 by @vmaerten).
 - Fixed parallel dependencies reporting only the first failure: when several
   dependencies fail, Task now reports all of them, in the order they are
   declared (#3050, #3074 by @intertermux-code).

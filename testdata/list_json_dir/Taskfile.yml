@@ -13,3 +13,12 @@ tasks:
     sources: [in.txt]
     generates: [out.txt]
     cmds: [cp in.txt out.txt]
+
+  templated:
+    desc: sources and generates from variables
+    vars:
+      SOURCE: in.txt
+      OUTPUT: out.txt
+    sources: ['{{.SOURCE}}']
+    generates: ['{{.OUTPUT}}']
+    cmds: [cp in.txt out.txt]

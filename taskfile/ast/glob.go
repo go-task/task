@@ -9,6 +9,8 @@ import (
 type Glob struct {
 	Glob   string
 	Negate bool
+	// Ref names a list variable whose items are expanded into globs at compile time.
+	Ref string
 }
 
 func (g *Glob) UnmarshalYAML(node *yaml.Node) error {
@@ -21,9 +23,17 @@ func (g *Glob) UnmarshalYAML(node *yaml.Node) error {
 	case yaml.MappingNode:
 		var glob struct {
 			Exclude string
+			Ref     string
 		}
 		if err := node.Decode(&glob); err != nil {
 			return errors.NewTaskfileDecodeError(err, node)
+		}
+		if glob.Exclude != "" && glob.Ref != "" {
+			return errors.NewTaskfileDecodeError(nil, node).WithMessage("a glob cannot set both exclude and ref")
+		}
+		if glob.Ref != "" {
+			g.Ref = glob.Ref
+			return nil
 		}
 		g.Glob = glob.Exclude
 		g.Negate = true

@@ -636,6 +636,20 @@ tasks:
       - go build ./...
 ```
 
+With `ref`, the items of a list variable take the place of the entry, as globs
+to include:
+
+```yaml
+vars:
+  GO_SOURCES: ['**/*.go', go.mod, go.sum]
+
+tasks:
+  build:
+    sources:
+      - ref: .GO_SOURCES
+      - exclude: '**/*_test.go'
+```
+
 #### `generates`
 
 - **Type**: `[]string` or `[]Glob`
