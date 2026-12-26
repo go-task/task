@@ -2246,6 +2246,21 @@ func TestSummary(t *testing.T) {
 	assert.Equal(t, expectedOutput, buff.String())
 }
 
+func TestSummaryReturnsCompileError(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/summary_error"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+		task.WithSummary(true),
+	)
+	require.NoError(t, e.Setup())
+	err := e.Run(t.Context(), &task.Call{Task: "default"})
+	require.ErrorContains(t, err, "loop var must be a delimiter-separated string, list or a map")
+}
+
 func TestWhenNoDirAttributeItRunsInSameDirAsTaskfile(t *testing.T) {
 	t.Parallel()
 
