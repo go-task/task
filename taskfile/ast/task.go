@@ -34,6 +34,7 @@ type Task struct {
 	Dotenv        []string
 	Silent        *bool
 	Interactive   bool
+	Output        *Output `hash:"ignore"`
 	Internal      bool
 	Method        string
 	Prefix        string `hash:"ignore"`
@@ -157,6 +158,7 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 			Silent        *bool `yaml:"silent,omitempty"`
 			Interactive   bool
 			Internal      bool
+			Output        *Output
 			Method        string
 			Prefix        string
 			IgnoreError   bool  `yaml:"ignore_error"`
@@ -198,6 +200,7 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 		t.Silent = deepcopy.Scalar(task.Silent)
 		t.Interactive = task.Interactive
 		t.Internal = task.Internal
+		t.Output = task.Output
 		t.Method = task.Method
 		t.Prefix = task.Prefix
 		t.IgnoreError = task.IgnoreError
@@ -242,6 +245,7 @@ func (t *Task) DeepCopy() *Task {
 		Silent:               deepcopy.Scalar(t.Silent),
 		Interactive:          t.Interactive,
 		Internal:             t.Internal,
+		Output:               deepcopy.Scalar(t.Output),
 		Method:               t.Method,
 		Prefix:               t.Prefix,
 		IgnoreError:          t.IgnoreError,
