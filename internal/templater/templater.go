@@ -111,21 +111,6 @@ func ReplaceWithExtra[T any](v T, cache *Cache, extra map[string]any) T {
 	return copy
 }
 
-func ReplaceGlobs(globs []*ast.Glob, cache *Cache) []*ast.Glob {
-	if cache.err != nil || len(globs) == 0 {
-		return nil
-	}
-
-	new := make([]*ast.Glob, len(globs))
-	for i, g := range globs {
-		new[i] = &ast.Glob{
-			Glob:   Replace(g.Glob, cache),
-			Negate: g.Negate,
-		}
-	}
-	return new
-}
-
 func ReplaceVar(v ast.Var, cache *Cache) ast.Var {
 	return ReplaceVarWithExtra(v, cache, nil)
 }

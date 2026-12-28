@@ -459,6 +459,10 @@
           "description": "Name of the command to defer",
           "type": "string"
         },
+        "if": {
+          "description": "A shell command to evaluate when the deferred command runs. If the exit code is non-zero, the command is skipped.",
+          "type": "string"
+        },
         "silent": {
           "description": "Hides task name and command from output. The command's output will still be redirected to `STDOUT` and `STDERR`.",
           "type": "boolean"
@@ -575,6 +579,14 @@
           "description": "Values passed to the task called",
           "$ref": "#/definitions/vars"
         },
+        "if": {
+          "description": "A shell command to evaluate. If the exit code is non-zero, the dependency is skipped.",
+          "type": "string"
+        },
+        "ignore_error": {
+          "description": "Prevent the dependency from failing the parent task when it exits with a non-zero status code",
+          "type": "boolean"
+        },
         "timeout": {
           "description": "Maximum duration the command is allowed to run before being terminated. Supports Go duration syntax (e.g., '5m', '30s', '1h').",
           "type": "string"
@@ -673,14 +685,29 @@
       ]
     },
     "glob_obj": {
-      "type": "object",
-      "properties": {
-        "exclude": {
-          "description": "File or glob pattern to exclude from the list",
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exclude": {
+              "description": "File or glob pattern to exclude from the list",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "description": "Reference to a list variable whose items take the place of this entry, as globs to include",
+              "type": "string"
+            }
+          },
+          "required": ["ref"],
+          "additionalProperties": false
         }
-      },
-      "additionalProperties": false
+      ]
     },
     "run": {
       "type": "string",

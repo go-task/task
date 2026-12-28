@@ -344,6 +344,14 @@ func TestSecretVars(t *testing.T) {
 		),
 		WithTask("test-secret-key-order"),
 	)
+	NewExecutorTest(t,
+		WithName("secret var overridden by call var stays masked"),
+		WithExecutorOptions(
+			task.WithDir("testdata/secrets"),
+		),
+		WithTask("test-multiple-secrets"),
+		WithVar("API_KEY", "overridden-api-key"),
+	)
 }
 
 func TestInteractiveEnumRef(t *testing.T) {
@@ -973,8 +981,14 @@ func TestForCmds(t *testing.T) {
 		},
 		{name: "loop-sources"},
 		{name: "loop-sources-glob"},
+		{name: "loop-sources-ref"},
+		{
+			name:    "loop-sources-ref-error",
+			wantErr: true,
+		},
 		{name: "loop-generates"},
 		{name: "loop-generates-glob"},
+		{name: "loop-generates-ref"},
 		{name: "loop-vars"},
 		{name: "loop-vars-sh"},
 		{name: "loop-task"},
@@ -1306,6 +1320,11 @@ func TestIf(t *testing.T) {
 		// Task-level if with dynamic variable
 		{name: "task-if-dynamic-true", task: "task-if-dynamic-true"},
 		{name: "task-if-dynamic-false", task: "task-if-dynamic-false", verbose: true},
+
+		// Dependency with if
+		{name: "dep-if-true", task: "dep-if-true"},
+		{name: "dep-if-false", task: "dep-if-false", verbose: true},
+		{name: "dep-if-in-for", task: "dep-if-in-for"},
 	}
 
 	for _, test := range tests {

@@ -69,6 +69,11 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		dir = filepathext.SmartJoin(e.Dir, dir)
 	}
 
+	sources, generates, err := resolveGlobs(origTask, cache, false)
+	if err != nil {
+		return nil, err
+	}
+
 	return &ast.Task{
 		Task:                 origTask.Task,
 		Label:                templater.Replace(origTask.Label, cache),
@@ -76,9 +81,9 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		Prompt:               templater.Replace(origTask.Prompt, cache),
 		Summary:              templater.Replace(origTask.Summary, cache),
 		Aliases:              origTask.Aliases,
-		Sources:              origTask.Sources,
+		Sources:              sources,
 		Status:               origTask.Status,
-		Generates:            origTask.Generates,
+		Generates:            generates,
 		Dir:                  dir,
 		Set:                  origTask.Set,
 		Shopt:                origTask.Shopt,
@@ -138,6 +143,11 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 		}
 	}
 
+	sources, generates, err := resolveGlobs(origTask, cache, evaluateShVars)
+	if err != nil {
+		return nil, err
+	}
+
 	gitignore := e.shouldTaskUseGitignore(origTask)
 
 	new := ast.Task{
@@ -147,8 +157,8 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 		Prompt:               templater.Replace(origTask.Prompt, cache),
 		Summary:              templater.Replace(origTask.Summary, cache),
 		Aliases:              origTask.Aliases,
-		Sources:              templater.ReplaceGlobs(origTask.Sources, cache),
-		Generates:            templater.ReplaceGlobs(origTask.Generates, cache),
+		Sources:              sources,
+		Generates:            generates,
 		Dir:                  templater.Replace(origTask.Dir, cache),
 		Set:                  origTask.Set,
 		Shopt:                origTask.Shopt,
@@ -325,6 +335,7 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 					}
 					newDep := dep.DeepCopy()
 					newDep.Task = templater.ReplaceWithExtra(dep.Task, cache, extra)
+					newDep.If = templater.ReplaceWithExtra(dep.If, cache, extra)
 					newDep.Vars = templater.ReplaceVarsWithExtra(dep.Vars, cache, extra)
 					new.Deps = append(new.Deps, newDep)
 				}
@@ -332,6 +343,7 @@ func (e *Executor) compiledTask(call *Call, evaluateShVars bool) (*ast.Task, err
 			}
 			newDep := dep.DeepCopy()
 			newDep.Task = templater.Replace(dep.Task, cache)
+			newDep.If = templater.Replace(dep.If, cache)
 			newDep.Vars = templater.ReplaceVars(dep.Vars, cache)
 			new.Deps = append(new.Deps, newDep)
 		}
@@ -491,6 +503,16 @@ func resolveMatrixRefs(matrix *ast.Matrix, cache *templater.Cache) (*ast.Matrix,
 		}
 	}
 	return resolved, nil
+}
+
+func resolveGlobs(origTask *ast.Task, cache *templater.Cache, strict bool) (sources, generates []*ast.Glob, err error) {
+	if sources, err = refs.ResolveGlobs(origTask.Sources, cache, strict); err != nil {
+		return nil, nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+	if generates, err = refs.ResolveGlobs(origTask.Generates, cache, strict); err != nil {
+		return nil, nil, errors.TaskfileInvalidError{URI: origTask.Location.Taskfile, Err: err}
+	}
+	return sources, generates, nil
 }
 
 // product generates the cartesian product of the input map of slices.

@@ -47,7 +47,7 @@ jobs:
           GORELEASER_KEY: ${{secrets.GORELEASER_KEY}}
 
       - name: Upload dist
-        uses: actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: dist
           path: dist/
@@ -74,7 +74,7 @@ jobs:
           name: dist
           path: dist/
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "26"
           registry-url: "https://registry.npmjs.org"
