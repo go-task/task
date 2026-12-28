@@ -46,4 +46,6 @@ tasks:
         if: 'false'
       - defer: echo 'kept cleanup'
         if: 'true'
+      - defer: { task: 'task-1', vars: { PARAM: 'skipped' }, if: 'false' }
+      - defer: { task: 'task-1', vars: { PARAM: 'kept' }, if: 'true' }
       - echo 'parent ran'

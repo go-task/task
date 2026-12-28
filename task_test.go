@@ -2774,6 +2774,8 @@ task-1 ran successfully
 	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "parent-with-if"}))
 	assert.Contains(t, buff.String(), "kept cleanup")
 	assert.NotContains(t, buff.String(), "skipped cleanup")
+	assert.Contains(t, buff.String(), "task-1 ran kept")
+	assert.NotContains(t, buff.String(), "task-1 ran skipped")
 }
 
 func TestDeferredTaskTimeout(t *testing.T) {
