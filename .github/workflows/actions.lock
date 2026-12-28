@@ -11,7 +11,7 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'go-task/setup-task@v2.2.0'
         - 'golang/govulncheck-action@v1.1.0'
-        - 'golangci/golangci-lint-action@v9.3.0'
+        - 'golangci/golangci-lint-action@v10.0.0'
         - 'hustcer/setup-nu@v3.30'
         - 'pnpm/action-setup@v6.1.1'
         - 'useblacksmith/checkout@v1.8.3'
@@ -96,9 +96,9 @@ dependencies:
         uses:
             - 'actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd'
             - 'actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5'
-    'golangci/golangci-lint-action@v9.3.0':
-        ref: 'v9.3.0'
-        commit: 'sha1-ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a'
+    'golangci/golangci-lint-action@v10.0.0':
+        ref: 'v10.0.0'
+        commit: 'sha1-7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6'
         owner_id: 35628013
         repo_id: 232539879
     'goreleaser/goreleaser-action@v7.3.0':
