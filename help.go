@@ -145,7 +145,9 @@ func (e *Executor) ToEditorOutput(tasks []*ast.Task, noStatus bool, nested bool)
 		g.Go(func() error {
 			editorTask := editors.NewTask(tasks[i])
 
-			if noStatus {
+			// Listing skips the task environment and dynamic variables. Do not
+			// run status commands or report a partial result based on sources.
+			if noStatus || len(tasks[i].Status) > 0 {
 				editorTasks[i] = editorTask
 				return nil
 			}

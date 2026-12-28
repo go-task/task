@@ -82,6 +82,7 @@ func (e *Executor) CompiledTaskForTaskList(call *Call) (*ast.Task, error) {
 		Summary:              templater.Replace(origTask.Summary, cache),
 		Aliases:              origTask.Aliases,
 		Sources:              sources,
+		Status:               origTask.Status,
 		Generates:            generates,
 		Dir:                  dir,
 		Set:                  origTask.Set,
