@@ -655,3 +655,40 @@ func TestComplete_FlagContext(t *testing.T) {
 		})
 	}
 }
+
+func TestCompleteAttachedShorthandFlagValue(t *testing.T) {
+	t.Parallel()
+	fs := newTestFlagSet()
+
+	t.Run("attached shorthand enum without equals", func(t *testing.T) {
+		t.Parallel()
+		suggs, dir := complete.Complete(nil, fs, []string{"-op"}, complete.Options{})
+		require.Equal(t, complete.DirectiveNoFileComp, dir)
+		values := slicesext.Convert(suggs, func(s complete.Suggestion) string { return s.Value })
+		require.Equal(t, []string{"-ointerleaved", "-ogroup", "-oprefixed"}, values)
+	})
+
+	t.Run("combined bool and attached shorthand enum without equals", func(t *testing.T) {
+		t.Parallel()
+		suggs, dir := complete.Complete(nil, fs, []string{"-vop"}, complete.Options{})
+		require.Equal(t, complete.DirectiveNoFileComp, dir)
+		values := slicesext.Convert(suggs, func(s complete.Suggestion) string { return s.Value })
+		require.Equal(t, []string{"-vointerleaved", "-vogroup", "-voprefixed"}, values)
+	})
+
+	t.Run("attached shorthand dir flag without equals", func(t *testing.T) {
+		t.Parallel()
+		suggs, dir := complete.Complete(nil, fs, []string{"-dsrc"}, complete.Options{})
+		require.Equal(t, complete.DirectiveFilterDirs, dir)
+		require.Empty(t, suggs)
+	})
+
+	t.Run("bare shorthand flag still lists flags", func(t *testing.T) {
+		t.Parallel()
+		suggs, dir := complete.Complete(nil, fs, []string{"-o"}, complete.Options{})
+		require.Equal(t, complete.DirectiveNoFileComp, dir)
+		values := slicesext.Convert(suggs, func(s complete.Suggestion) string { return s.Value })
+		require.Contains(t, values, "-o")
+		require.Contains(t, values, "--output")
+	})
+}

@@ -26,11 +26,9 @@ func Complete(e *task.Executor, fs *pflag.FlagSet, args []string, opts Options) 
 	}
 
 	if strings.HasPrefix(ctx.toComplete, "-") {
-		if strings.Contains(ctx.toComplete, "=") {
-			if f, prefix := valueFlag(fs, ctx.toComplete); f != nil {
-				// Shells match against the whole token, so a bare value never would.
-				return completeFlagValue(f.Name, prefix)
-			}
+		if f, prefix := valueFlag(fs, ctx.toComplete); f != nil && prefix != "" {
+			// Shells match against the whole token, so a bare value never would.
+			return completeFlagValue(f.Name, prefix)
 		}
 		return listFlags(fs), DirectiveNoFileComp
 	}
