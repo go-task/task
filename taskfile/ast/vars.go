@@ -121,7 +121,8 @@ func (vars *Vars) ToCacheMap() (m map[string]any) {
 
 // Merge loops over other and merges it values with the variables in vars. If
 // the include parameter is not nil and its it is an advanced import, the
-// directory is set to the value of the include parameter.
+// directory is set to the value of the include parameter. A variable that is
+// secret in vars stays secret when other overrides it.
 func (vars *Vars) Merge(other *Vars, include *Include) {
 	if vars == nil || vars.om == nil || other == nil {
 		return
@@ -132,7 +133,11 @@ func (vars *Vars) Merge(other *Vars, include *Include) {
 		if include != nil && include.AdvancedImport {
 			pair.Value.Dir = include.Dir
 		}
-		vars.om.Set(pair.Key, pair.Value)
+		value := pair.Value
+		if existing, ok := vars.om.Get(pair.Key); ok && existing.Secret {
+			value.Secret = true
+		}
+		vars.om.Set(pair.Key, value)
 	}
 }
 

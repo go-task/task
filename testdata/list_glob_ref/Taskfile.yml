@@ -1,0 +1,12 @@
+version: '3'
+
+vars:
+  FILES:
+    sh: echo '["Taskfile.yml"]'
+
+tasks:
+  default:
+    desc: '{{.TASK}} has sources from a dynamic variable'
+    sources:
+      - ref: fromJson .FILES
+    cmds: [echo default]

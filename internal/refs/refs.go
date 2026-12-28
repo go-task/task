@@ -62,3 +62,52 @@ func ResolveEnum(v *ast.VarsWithValidation, vars *ast.Vars) *ast.VarsWithValidat
 	_ = ResolveEnums(&ast.Requires{Vars: []*ast.VarsWithValidation{vCopy}}, cache)
 	return vCopy
 }
+
+// ResolveGlobs templates globs and expands each ref into the globs of its list.
+// Unless strict, a ref that fails is dropped: dynamic variables may be unevaluated.
+func ResolveGlobs(globs []*ast.Glob, cache *templater.Cache, strict bool) ([]*ast.Glob, error) {
+	if cache.Err() != nil || len(globs) == 0 {
+		return nil, nil
+	}
+	resolved := make([]*ast.Glob, 0, len(globs))
+	for _, g := range globs {
+		if g.Ref == "" {
+			resolved = append(resolved, &ast.Glob{Glob: templater.Replace(g.Glob, cache), Negate: g.Negate})
+			continue
+		}
+		items, err := globRefItems(g.Ref, cache)
+		if err != nil {
+			if strict {
+				return nil, err
+			}
+			continue
+		}
+		for _, item := range items {
+			resolved = append(resolved, &ast.Glob{Glob: item})
+		}
+	}
+	return resolved, nil
+}
+
+func globRefItems(ref string, cache *templater.Cache) ([]string, error) {
+	// A cache of its own: a ref that fails before dynamic variables are
+	// evaluated must not blank the other fields templated with the task's cache.
+	refCache := &templater.Cache{Vars: cache.Vars}
+	value := templater.ResolveRef(ref, refCache)
+	if err := refCache.Err(); err != nil {
+		return nil, err
+	}
+	list, ok := AsList(value)
+	if !ok {
+		return nil, fmt.Errorf("glob reference %q must resolve to a list", ref)
+	}
+	items := make([]string, 0, len(list))
+	for _, item := range list {
+		s, ok := item.(string)
+		if !ok {
+			return nil, fmt.Errorf("glob reference %q must contain only strings", ref)
+		}
+		items = append(items, s)
+	}
+	return items, nil
+}

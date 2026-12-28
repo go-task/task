@@ -176,3 +176,32 @@ tasks:
     if: '{{ eq .ENABLE_FEATURE "true" }}'
     cmds:
       - echo "should not appear"
+
+  # If on a dependency (condition met)
+  dep-if-true:
+    deps:
+      - task: subtask
+        if: "true"
+    cmds:
+      - echo "parent ran"
+
+  # If on a dependency (condition not met)
+  dep-if-false:
+    deps:
+      - task: subtask
+        if: "false"
+    cmds:
+      - echo "parent ran"
+
+  # If on a looped dependency, templated with the loop variable
+  dep-if-in-for:
+    deps:
+      - for: ["a", "b"]
+        task: echo-item
+        vars: { ITEM: "{{.ITEM}}" }
+        if: '[ "{{.ITEM}}" != "b" ]'
+
+  echo-item:
+    internal: true
+    cmds:
+      - echo "dep {{.ITEM}}"

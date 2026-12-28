@@ -52,6 +52,7 @@ func depReferencesFingerprintVar(dep *Dep, name string) bool {
 		return false
 	}
 	return stringReferencesFingerprintVar(dep.Task, name) ||
+		stringReferencesFingerprintVar(dep.If, name) ||
 		forReferencesFingerprintVar(dep.For, name) ||
 		varsReferenceFingerprintVar(dep.Vars, name)
 }

@@ -557,6 +557,60 @@ func TestStatusChecksum(t *testing.T) { // nolint:paralleltest // cannot run in 
 	}
 }
 
+// Regression for #2874: the working directory may contain literal apostrophes
+// while the source pattern still uses shell quoting.
+func TestStatusChecksumWithApostrophes(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name            string
+		dir             string
+		absolutePattern string
+	}{
+		{"relative", "test'd", ""},
+		{"relative literal pair", "a'b'c", ""},
+		{"absolute quoted pair", "a'b'c", `"a'b'c"/*.in`},
+		{"absolute shell quote pair", "abc", "a'b'c/*.in"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			dir := filepath.Join(root, tt.dir)
+			require.NoError(t, os.Mkdir(dir, 0o755))
+			pattern := "*.in"
+			if tt.absolutePattern != "" {
+				pattern = filepath.ToSlash(filepath.Join(root, tt.absolutePattern))
+			}
+			taskfile := fmt.Sprintf(`version: '3'
+tasks:
+  build:
+    sources: [%q]
+    generates: [test.out]
+    cmds:
+      - read -r value < test.in && echo "$value" >> test.out
+`, pattern)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o644))
+			source := filepath.Join(dir, "test.in")
+			require.NoError(t, os.WriteFile(source, []byte("first\n"), 0o644))
+
+			e := task.NewExecutor(task.WithDir(dir))
+			require.NoError(t, e.Setup())
+			run := func(want string) {
+				t.Helper()
+				require.NoError(t, e.Run(t.Context(), &task.Call{Task: "build"}))
+				out, err := os.ReadFile(filepath.Join(dir, "test.out"))
+				require.NoError(t, err)
+				require.Equal(t, want, string(out))
+			}
+			run("first\n")
+			run("first\n")
+			require.NoError(t, os.WriteFile(source, []byte("changed\n"), 0o644))
+			run("first\nchanged\n")
+		})
+	}
+}
+
 // TestStatusTimestamp is a regression test for https://github.com/go-task/task/issues/1230.
 // When using method: timestamp, deleting a generated file should cause the task to re-run,
 // not be skipped because the timestamp file is still present.
@@ -610,6 +664,7 @@ func TestStatusTimestamp(t *testing.T) { // nolint:paralleltest // cannot run in
 // --list --json must check sources against the Taskfile's directory (and a
 // task's own dir), not the directory Task was started from. Tests run from
 // the repository root, so this is the "task -d <dir> --list --json" case.
+// Templated sources and generates must be expanded there too.
 func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest // cannot run in parallel
 	const dir = "testdata/list_json_dir"
 
@@ -629,7 +684,7 @@ func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest /
 		task.WithTempDir(tempDir),
 	)
 	require.NoError(t, e.Setup())
-	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}))
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "root"}, &task.Call{Task: "sub"}, &task.Call{Task: "templated"}))
 	buff.Reset()
 
 	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true, FormatTaskListAsJSON: true})
@@ -642,7 +697,7 @@ func TestListJSONUpToDateFromAnotherDir(t *testing.T) { // nolint:paralleltest /
 		} `json:"tasks"`
 	}
 	require.NoError(t, json.Unmarshal(buff.Bytes(), &output))
-	require.Len(t, output.Tasks, 2)
+	require.Len(t, output.Tasks, 3)
 	for _, task := range output.Tasks {
 		require.NotNil(t, task.UpToDate, task.Name)
 		assert.True(t, *task.UpToDate, "%s should be up to date", task.Name)
@@ -666,6 +721,24 @@ func TestListWithUnexpandableDir(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, buff.String(), "* ok:")
 	assert.Contains(t, buff.String(), "* odd:")
+}
+
+// Dynamic variables are not evaluated when listing, so the ref fails there: it
+// must not fail the list, nor blank the fields templated after it.
+func TestListWithGlobRefToDynamicVar(t *testing.T) {
+	t.Parallel()
+
+	var buff bytes.Buffer
+	e := task.NewExecutor(
+		task.WithDir("testdata/list_glob_ref"),
+		task.WithStdout(&buff),
+		task.WithStderr(&buff),
+	)
+	require.NoError(t, e.Setup())
+
+	_, err := e.ListTasks(task.ListOptions{ListOnlyTasksWithDescriptions: true})
+	require.NoError(t, err)
+	assert.Contains(t, buff.String(), "default has sources from a dynamic variable")
 }
 
 // TestStatusChecksumMissingGenerated is a regression test for https://github.com/go-task/task/issues/1230.
@@ -1200,6 +1273,9 @@ func TestTaskIgnoreErrors(t *testing.T) {
 	require.Error(t, e.Run(t.Context(), &task.Call{Task: "task-should-fail"}))
 	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "cmd-should-pass"}))
 	require.Error(t, e.Run(t.Context(), &task.Call{Task: "cmd-should-fail"}))
+	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "dep-should-pass"}))
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "dep-should-fail"}))
+	require.Error(t, e.Run(t.Context(), &task.Call{Task: "dep-missing-task-should-fail"}))
 }
 
 func TestIgnoreErrorsOnTimeout(t *testing.T) {
@@ -1213,6 +1289,7 @@ func TestIgnoreErrorsOnTimeout(t *testing.T) {
 	}{
 		{name: "ignored at task level", task: "task-timeout-should-pass"},
 		{name: "ignored at command level", task: "cmd-timeout-should-pass"},
+		{name: "ignored on dependency", task: "dep-timeout-should-pass"},
 		{name: "not ignored", task: "cmd-timeout-should-fail", expectError: true},
 	}
 
@@ -2695,6 +2772,8 @@ task-1 ran successfully
 	assert.Contains(t, buff.String(), "child task deferred value-from-parent")
 	buff.Reset()
 	require.NoError(t, e.Run(t.Context(), &task.Call{Task: "parent-with-if"}))
+	assert.Contains(t, buff.String(), "kept cleanup")
+	assert.NotContains(t, buff.String(), "skipped cleanup")
 	assert.Contains(t, buff.String(), "task-1 ran kept")
 	assert.NotContains(t, buff.String(), "task-1 ran skipped")
 }

@@ -526,7 +526,21 @@ tasks:
           TEST_TYPE: '{{.ITEM}}'
     cmds:
       - echo "All tests completed"
+
+  # Conditional and best-effort dependencies
+  release:
+    deps:
+      - task: docs
+        if: test -d docs
+      - task: notify
+        ignore_error: true
+    cmds:
+      - ./release.sh
 ```
+
+`if` is a shell command to evaluate: if its exit code is non-zero, the
+dependency is skipped. `ignore_error` prevents the dependency from failing the
+parent task when it exits with a non-zero status code.
 
 #### `desc`
 
@@ -620,6 +634,20 @@ tasks:
       - exclude: '**/*_test.go'
     cmds:
       - go build ./...
+```
+
+With `ref`, the items of a list variable take the place of the entry, as globs
+to include:
+
+```yaml
+vars:
+  GO_SOURCES: ['**/*.go', go.mod, go.sum]
+
+tasks:
+  build:
+    sources:
+      - ref: .GO_SOURCES
+      - exclude: '**/*_test.go'
 ```
 
 #### `generates`
@@ -879,6 +907,19 @@ tasks:
           task: cleanup-task
           vars:
             CLEANUP_MODE: full
+```
+
+An `if` next to a deferred command is evaluated when the command is about to
+run, so it can read [`EXIT_CODE`](./templating.md#exit-code):
+
+```yaml
+tasks:
+  with-cleanup:
+    cmds:
+      - defer: docker rm -f my-container
+        if: '[ "{{.CI}}" != "true" ]'
+      - defer: echo "Task failed with code {{.EXIT_CODE}}"
+        if: '[ -n "{{.EXIT_CODE}}" ]'
 ```
 
 ### For Loops
