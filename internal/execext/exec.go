@@ -128,10 +128,12 @@ func ExpandLiteral(s string) (string, error) {
 	return expand.Literal(cfg, word)
 }
 
+var directoryQuoteEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "'", `"'"`)
+
 // ExpandFields expands a file pattern relative to dir using shell field expansion.
 func ExpandFields(dir, pattern string) ([]string, error) {
-	// The working directory comes from the filesystem. Its apostrophes are literal.
-	dir = strings.ReplaceAll(dir, "'", `"'"`)
+	// Normalize Windows separators before escaping literal directory characters.
+	dir = directoryQuoteEscaper.Replace(filepath.ToSlash(dir))
 	s := escape(filepathext.SmartJoin(dir, pattern))
 	p := syntax.NewParser()
 	var words []*syntax.Word

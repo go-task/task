@@ -557,9 +557,9 @@ func TestStatusChecksum(t *testing.T) { // nolint:paralleltest // cannot run in 
 	}
 }
 
-// Regression for #2874: the working directory may contain literal apostrophes
+// Regression for #2874: the working directory may contain literal quotes
 // while the source pattern still uses shell quoting.
-func TestStatusChecksumWithApostrophes(t *testing.T) {
+func TestStatusChecksumWithQuotes(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct {
@@ -569,11 +569,18 @@ func TestStatusChecksumWithApostrophes(t *testing.T) {
 	}{
 		{"relative", "test'd", ""},
 		{"relative literal pair", "a'b'c", ""},
+		{"relative double quote", `test"d`, ""},
+		{"relative mixed quotes", `a"b'c`, ""},
+		{"relative backslash before double quote", `a\"b`, ""},
 		{"absolute quoted pair", "a'b'c", `"a'b'c"/*.in`},
 		{"absolute shell quote pair", "abc", "a'b'c/*.in"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+
+			if runtime.GOOS == "windows" && strings.Contains(tt.dir, `"`) {
+				t.Skip("Windows directory names cannot contain double quotes")
+			}
 
 			root := t.TempDir()
 			dir := filepath.Join(root, tt.dir)
