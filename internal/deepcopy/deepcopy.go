@@ -68,8 +68,7 @@ func OrderedMap[K comparable, V any](orig *orderedmap.OrderedMap[K, V]) *ordered
 // value by traversing it recursively. If the given value is a string, the
 // function will run on a copy of the string and return it. If the value is a
 // struct, map or a slice, the function will recursively call itself for each
-// field or element of the struct, map or slice until all strings inside the
-// struct or slice are replaced.
+// exported field or element. Unexported fields are copied as-is.
 func TraverseStringsFunc[T any](v T, fn func(v string) (string, error)) (T, error) {
 	original := reflect.ValueOf(v)
 	if original.Kind() == reflect.Invalid || !original.IsValid() {
@@ -110,8 +109,12 @@ func TraverseStringsFunc[T any](v T, fn func(v string) (string, error)) (T, erro
 			copy.Set(copyValue)
 
 		case reflect.Struct:
-			// Loop over each field and call traverseFunc recursively
+			// Preserve unexported fields (e.g. in time.Time) before replacing exported fields.
+			copy.Set(v)
 			for i := range v.NumField() {
+				if !copy.Field(i).CanSet() {
+					continue
+				}
 				if err := traverseFunc(copy.Field(i), v.Field(i)); err != nil {
 					return err
 				}
