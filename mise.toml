@@ -2,11 +2,11 @@
 # Runtimes
 go = "1.27.5"
 node = "24"
-pnpm = "12.30.1"
+pnpm = "12.31.0"
 
 # Dev tools
 golangci-lint = "2.16.0"
-mockery = "3.9.2"
+mockery = "3.10.0"
 gotestsum = "latest"
-goreleaser = "2.20.6"
+goreleaser = "2.20.7"
 "go:golang.org/x/exp/cmd/gorelease" = "latest"
