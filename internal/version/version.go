@@ -35,7 +35,10 @@ func getDirty(info *debug.BuildInfo) bool {
 func getCommit(info *debug.BuildInfo) string {
 	for _, setting := range info.Settings {
 		if setting.Key == "vcs.revision" {
-			return setting.Value[:7]
+			if len(setting.Value) > 7 {
+				return setting.Value[:7]
+			}
+			return setting.Value
 		}
 	}
 	return ""
